@@ -5,6 +5,7 @@ import rateLimit from '@fastify/rate-limit';
 import pg from 'pg';
 import Redis from 'ioredis';
 import bcrypt from 'bcryptjs';
+import { createPresenceHub } from './presence.js';
 
 const { DATABASE_URL, REDIS_URL, JWT_SECRET, PORT = 3000 } = process.env;
 if (!DATABASE_URL || !REDIS_URL || !JWT_SECRET) {
@@ -18,7 +19,7 @@ const app = Fastify({ logger: true, trustProxy: true, bodyLimit: 6 * 1024 * 1024
 
 await app.register(jwt, { secret: JWT_SECRET, sign: { expiresIn: '30d' } });
 await app.register(rateLimit, { max: 300, timeWindow: '1 minute', redis });
-await app.register(websocket, { options: { maxPayload: 2048 } });
+await app.register(websocket, { options: { maxPayload: 16384 } });
 
 const auth = async (req, rep) => {
   try { await req.jwtVerify(); } catch { rep.code(401).send({ error: 'Требуется вход' }); }
@@ -123,51 +124,14 @@ app.get('/api/stats', { preHandler: auth }, async (req) => {
 });
 
 // ---------- мультиплеер (WebSocket) ----------
-const MAX_ROOM = 16;
-const rooms = new Map(); // room -> Map(id -> {socket, name, last})
-let nextId = 1;
-
-app.get('/api/online', async () => {
-  let n = 0; for (const r of rooms.values()) n += r.size;
-  return { online: n };
-});
-
-app.get('/ws', { websocket: true }, (conn, req) => {
-  const sock = conn.socket;
-  let user;
-  try { user = app.jwt.verify(String(req.query.token || '')); }
-  catch { sock.close(4401, 'unauthorized'); return; }
-
-  const roomName = String(req.query.room || 'main').replace(/[^\w\-]/g, '').slice(0, 24) || 'main';
-  let room = rooms.get(roomName);
-  if (!room) { room = new Map(); rooms.set(roomName, room); }
-  if (room.size >= MAX_ROOM) { sock.close(4429, 'room full'); return; }
-
-  const id = nextId++;
-  const me = { sock, name: user.name, last: 0 };
-  room.set(id, me);
-  sock.send(JSON.stringify({ t: 'hello', id, room: roomName, players: room.size }));
-
-  const broadcast = (msg) => {
-    const s = JSON.stringify(msg);
-    for (const [pid, p] of room) if (pid !== id && p.sock.readyState === 1) p.sock.send(s);
-  };
-
-  sock.on('message', (raw) => {
-    const now = Date.now();
-    if (now - me.last < 40) return; // не чаще ~25 пакетов/с
-    me.last = now;
-    let m; try { m = JSON.parse(raw.toString()); } catch { return; }
-    if (m.t !== 's') return;
-    const f = (v) => (Number.isFinite(+v) ? +v : 0);
-    broadcast({ t: 's', id, n: me.name, x: f(m.x), y: f(m.y), a: f(m.a), hp: f(m.hp), sp: String(m.sp || '').slice(0, 16) });
-  });
-  sock.on('close', () => {
-    room.delete(id);
-    if (!room.size) rooms.delete(roomName);
-    broadcast({ t: 'l', id });
-  });
-});
+const presence = createPresenceHub({verify: async token => {
+  const claims = app.jwt.verify(token);
+  const {rows} = await db.query('SELECT id, username FROM users WHERE id=$1', [claims.id]);
+  if (!rows[0]) throw new Error('unknown user');
+  return {id: rows[0].id, name: rows[0].username};
+}});
+app.get('/api/online', async () => ({ online: presence.online() }));
+app.get('/ws', { websocket: true }, (conn, req) => presence.attach(conn.socket, req.query.room, req.query.token));
 
 app.setErrorHandler((err, req, rep) => {
   req.log.error(err);

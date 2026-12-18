@@ -1,3 +1,6 @@
+
+// Server records and existing online player display (from the current GitHub project).
+if (location.protocol === "http:" || location.protocol === "https:") {
 // Грузится ПОСЛЕ кода игры: отправка результатов + мультиплеер (призраки других игроков).
 (() => {
   if (!window.MWF || !MWF.tok()) return;
@@ -22,52 +25,32 @@
   wrap('respawn', () => { sent = false; t0 = Date.now(); base = { ...cnt }; });
   addEventListener('pagehide', () => { if (typeof st !== 'undefined' && st === 'play') submit(true); });
 
-  // ---- мультиплеер ----
-  const ov = document.createElement('canvas');
-  ov.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:3';
-  document.body.appendChild(ov);
-  const g2 = ov.getContext('2d');
-  const others = new Map();
-  let ws, retry = 1000;
-
-  function connect() {
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(MWF.tok())}&room=main`);
-    ws.onopen = () => (retry = 1000);
-    ws.onmessage = (e) => {
-      const m = JSON.parse(e.data);
-      if (m.t === 's') {
-        const o = others.get(m.id) || { rx: m.x, ry: m.y };
-        Object.assign(o, { x: m.x, y: m.y, a: m.a, hp: m.hp, n: m.n, sp: m.sp, seen: Date.now() });
-        others.set(m.id, o);
-      } else if (m.t === 'l') others.delete(m.id);
-    };
-    ws.onclose = (e) => { others.clear(); if (e.code !== 4401) setTimeout(connect, (retry = Math.min(retry * 2, 15000))); };
-  }
+  // Presence v2: synchronized remote player, squad, vehicle and sector. The game remains client-simulated.
+  const palette=['#42b8ff','#ffb64c','#ac80ff','#37e2be','#ff74b8','#f1dc57','#61df73','#ff796f','#6a97ff','#b9dc64','#4db9bd','#d59aef','#ed9551','#78cad7','#de7b92','#c4c6ef'];
+  const peers=new Map(), vehicleIds=new WeakMap();let nextVehicleId=1,ws,retry=1000,ready=false,stopped=false;
+  const interpMs=105,staleMs=5000;
+  function vid(v){if(!v)return 0;if(!vehicleIds.has(v))vehicleIds.set(v,nextVehicleId++);return vehicleIds.get(v)}
+  const color=p=>palette[(Number(p.color)||0)%palette.length]||palette[0];
+  const shadow=p=>color(p)+'a6';
+  function takeActor(e,player=false){const veh=e.veh,ride=vid(veh),car=veh&&veh.k!=='fpv';return {uid:player?0:e.uid,x:Math.round(car?veh.x:e.x),y:Math.round(car?veh.y:e.y),a:+(e.a||0).toFixed(3),hp:Math.round(e.hp||0),sp:player?e.spec:e.k,w:player?e.w[e.cur]:e.w,pose:e.pose||0,ph:+(e.ph||0).toFixed(3),mvg:player?!!(keys[KB.up]||keys[KB.down]||keys[KB.left]||keys[KB.right]):!!e.mvg,fl:!!(e.fl>0),st:player?(e.dead?'d':''):e.st||'',pst:e.pst||'',col:e.col||'',call:player?'':(e.call||''),radio:!!e.radio,pmc:!!e.pmc,bl:!!e.bl,ride}}
+  function snapshot(){if(typeof P==='undefined'||!P||!['play','pause','dead'].includes(st))return {t:'s',v:2,active:false};const squad=A.filter(e=>e.t==='a'&&!e.id&&!e.gone).slice(0,24);const vehicles=[...new Set([P.veh,...squad.map(e=>e.veh)].filter(Boolean))].slice(0,8).map(v=>({id:vid(v),k:v.k,x:Math.round(v.x),y:Math.round(v.y),a:+(v.a||0).toFixed(3),tur:+(v.tur||0).toFixed(3),hp:Math.round(v.hp||0),max:v.max||100,rec:!!v.rec,nv:!!v.nv}));return {t:'s',v:2,active:true,sx:SX,sy:SY,...takeActor(P,true),squad:squad.map(e=>takeActor(e)),vehicles}}
+  function poseAt(track,now){const t=Math.min(1,Math.max(0,(now-track.at)/interpMs)),d=track.to,old=track.from;return {...d,x:old.x+(d.x-old.x)*t,y:old.y+(d.y-old.y)*t,a:old.a+Math.atan2(Math.sin(d.a-old.a),Math.cos(d.a-old.a))*t}}
+  function track(old,value,now,reset){const current=old?poseAt(old,now):value;return {from:reset||Math.hypot(current.x-value.x,current.y-value.y)>500?value:current,to:value,at:now}}
+  function accept(m){if(!m||typeof m.id!=='number')return;if(m.active===0||m.active===false){peers.delete(m.id);return}if(!Number.isFinite(m.x)||!Number.isFinite(m.y))return;const now=Date.now(),prior=peers.get(m.id),sx=m.sx||0,sy=m.sy||0,reset=!prior||prior.sx!==sx||prior.sy!==sy;if(prior&&m.seq&&prior.seq&&m.seq<=prior.seq)return;const p={id:m.id,n:m.n||'Союзник',color:Number.isFinite(m.color)?m.color:m.id%palette.length,sx,sy,seq:m.seq,seen:now,player:track(prior?.player,m,now,reset),squad:new Map(),vehicles:new Map()};for(const a of m.squad||[])if(Number.isFinite(a.x)&&Number.isFinite(a.y))p.squad.set(a.uid,track(prior?.squad.get(a.uid),a,now,reset));for(const v of m.vehicles||[])if(Number.isFinite(v.x)&&Number.isFinite(v.y))p.vehicles.set(v.id,track(prior?.vehicles.get(v.id),v,now,reset));peers.set(m.id,p)}
+  function connect(){if(stopped)return;const proto=location.protocol==='https:'?'wss':'ws';ws=new WebSocket(`${proto}://${location.host}/ws?room=main`);ws.onopen=()=>{retry=1000;ws.send(JSON.stringify({t:'auth',token:MWF.tok()}))};ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.t==='hello')ready=true;else if(m.t==='s')accept(m);else if(m.t==='l')peers.delete(m.id)};ws.onclose=e=>{ready=false;peers.clear();if(!stopped&&e.code!==4401)setTimeout(connect,retry=Math.min(retry*2,15000))};ws.onerror=()=>{};}
   connect();
-
-  setInterval(() => {
-    if (ws && ws.readyState === 1 && typeof st !== 'undefined' && st === 'play' && P && !P.dead)
-      ws.send(JSON.stringify({ t: 's', x: P.x | 0, y: P.y | 0, a: +P.a.toFixed(2), hp: P.hp | 0, sp: P.spec }));
-  }, 66);
-
-  (function frame() {
-    requestAnimationFrame(frame);
-    if (ov.width !== W || ov.height !== H) { ov.width = W; ov.height = H; }
-    g2.clearRect(0, 0, W, H);
-    if (typeof st === 'undefined' || (st !== 'play' && st !== 'pause')) return;
-    const now = Date.now();
-    for (const [id, o] of others) {
-      if (now - o.seen > 3000) { others.delete(id); continue; }
-      o.rx += (o.x - o.rx) * 0.3; o.ry += (o.y - o.ry) * 0.3;
-      const X = (o.rx - cam.x) * cam.z + W / 2, Y = (o.ry - cam.y) * cam.z + H / 2;
-      if (X < -40 || X > W + 40 || Y < -40 || Y > H + 40) continue;
-      g2.save(); g2.translate(X, Y); g2.scale(cam.z, cam.z);
-      g2.rotate(o.a); g2.fillStyle = '#4aa3ff'; g2.strokeStyle = '#fff'; g2.lineWidth = 2;
-      g2.beginPath(); g2.arc(0, 0, 9, 0, 6.3); g2.fill(); g2.stroke();
-      g2.fillRect(6, -2, 16, 4); g2.restore();
-      g2.fillStyle = '#9fd0ff'; g2.font = '12px Consolas'; g2.textAlign = 'center';
-      g2.fillText(`${o.n} (${o.hp})`, X, Y - 18 * cam.z);
-    }
-  })();
+  setInterval(()=>{if(ready&&ws?.readyState===1&&ws.bufferedAmount<32768){try{ws.send(JSON.stringify(snapshot()))}catch{}}},100);
+  addEventListener('pagehide',()=>{stopped=true;ws?.close()});
+  function eachPeer(fn,sameSector=true){const now=Date.now();for(const [id,p] of peers){if(now-p.seen>staleMs){peers.delete(id);continue}if(!sameSector||p.sx===SX&&p.sy===SY)fn(p,now)}}
+  function drawWorld(vis,sh){eachPeer((p,now)=>{const vs=new Map();for(const [id,v] of p.vehicles){const a=poseAt(v,now);vs.set(id,a);if(!vis(a))continue;g.save();g.fillStyle=shadow(p);g.beginPath();g.ellipse(a.x+3,a.y+5,a.k==='fpv'?16:40,a.k==='fpv'?13:24,a.a,0,Math.PI*2);g.fill();g.restore();drawV({...a,sp:0,team:null})}
+    function actor(t,isPlayer){const a=poseAt(t,now),v=vs.get(a.ride);if(v&&v.k!=='fpv'){if(isPlayer&&vis(v))label(v,p.n,p,26);return}if(!vis(a)||!sh(a))return;const k=SPEC[a.sp]?a.sp:'assault';man({...a,k,t:'a',w:WPN[a.w]?a.w:SPEC[k].w[0],col:a.col||SPEC[k].c,uid:isPlayer?0:a.uid,netShadow:shadow(p),hit:0},false);if(isPlayer)label(a,p.n?`${p.n} · ${Math.round(a.hp)}%`:'Союзник',p,22)}
+    for(const a of p.squad.values())actor(a,false);actor(p.player,true);
+  })}
+  function label(a,text,p,extra=22){g.save();g.font='11px Consolas';g.textAlign='center';const w=g.measureText(text).width;g.fillStyle='rgba(10,14,12,.78)';g.fillRect(a.x-w/2-3,a.y-extra-12,w+6,14);g.fillStyle=color(p);g.fillText(text,a.x,a.y-extra);g.restore()}
+  function drawMap(ctx,k){eachPeer((p,now)=>{ctx.save();ctx.fillStyle=color(p);for(const a of p.squad.values()){const q=poseAt(a,now);ctx.fillRect(q.x*k-2,q.y*k-2,4,4)}const q=poseAt(p.player,now);ctx.beginPath();ctx.arc(q.x*k,q.y*k,5,0,Math.PI*2);ctx.fill();ctx.font='12px Consolas';ctx.fillText(p.n,q.x*k+7,q.y*k-7);ctx.restore()})}
+  function drawMiniMap(mp){eachPeer((p,now)=>{for(const a of p.squad.values())mp(poseAt(a,now),color(p));mp(poseAt(p.player,now),color(p))})}
+  function drawStatus(){let others=[];eachPeer(p=>{if(p.sx!==SX||p.sy!==SY)others.push(`${p.n}: ${p.sx},${p.sy}`)},false);if(!others.length)return;g.save();g.font='12px Consolas';g.fillStyle='#cdd9e1';g.fillText('Другие сектора: '+others.slice(0,3).join(' · '),10,H-45);g.restore()}
+  window.MWFNet={drawWorld,drawMap,drawMiniMap,drawStatus};
 })();
+
+}
