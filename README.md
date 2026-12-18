@@ -1,42 +1,198 @@
-# MODERN WARFARE: FRONTLINE — микросервисная версия
+# MODERN WARFARE: FRONTLINE
 
+Микросервисная браузерная игра с пользовательскими аккаунтами, облачными сохранениями, таблицей рекордов и многопользовательским режимом на WebSocket.
+
+**Играть:** [mw.redmadfox.win](https://mw.redmadfox.win)
+
+**Репозиторий:** [Strannik-Vex/Modern-Warfare](https://github.com/Strannik-Vex/Modern-Warfare)
+
+## Архитектура
+
+```text
+Браузер
+  │ HTTPS / WSS
+  ▼
+Reverse proxy + WAF (production)
+  │ HTTP
+  ▼
+frontend (Nginx, HTML/CSS/JavaScript)
+  │ /api, /ws
+  ▼
+backend (Node.js, Fastify)
+  ├── PostgreSQL — аккаунты, сохранения, рекорды
+  └── Redis      — кэш и ограничение частоты запросов
 ```
-браузер ──► frontend (nginx: игра + прокси) ──► backend (Node.js / Fastify) ──► PostgreSQL
-                         /api, /ws                     └───────────────────────► Redis
-```
 
-| Сервис   | Технологии              | Назначение |
-|----------|-------------------------|------------|
-| frontend | nginx + игра (HTML/JS)  | отдаёт игру, проксирует `/api` и `/ws` |
-| backend  | Node 20, Fastify, JWT, WebSocket | аккаунты, облачные сохранения и настройки, рекорды, статистика, мультиплеер |
-| db       | PostgreSQL 16           | пользователи, сохранения (JSONB), забеги |
-| redis    | Redis 7                 | кэш лидерборда, rate-limit |
+| Сервис | Стек | Назначение |
+|---|---|---|
+| frontend | Nginx, HTML, CSS, JavaScript | Интерфейс игры и проксирование API/WebSocket |
+| backend | Node.js 20, Fastify, JWT, WebSocket | Авторизация, настройки, сохранения, статистика, мультиплеер |
+| db | PostgreSQL 16 | Пользователи, сохранения JSONB, результаты |
+| redis | Redis 7 | Кэш лидерборда, rate limiting |
 
-## Запуск
+## Локальный запуск
+
+### Требования
+
+- Git
+- Docker Engine и Docker Compose v2
+- OpenSSL (для генерации секретов)
+
 ```bash
-cp .env.example .env      # задайте POSTGRES_PASSWORD и JWT_SECRET (openssl rand -hex 32)
+git clone https://github.com/Strannik-Vex/Modern-Warfare.git
+cd Modern-Warfare
+cp .env.example .env
+chmod 600 .env
+```
+
+В файле `.env` замени `POSTGRES_PASSWORD` и `JWT_SECRET` двумя разными случайными значениями. Для каждого секрета выполни:
+
+```bash
+openssl rand -hex 32
+```
+
+| Переменная | Назначение |
+|---|---|
+| `POSTGRES_USER` | Пользователь PostgreSQL |
+| `POSTGRES_PASSWORD` | Пароль PostgreSQL |
+| `POSTGRES_DB` | Имя базы данных |
+| `JWT_SECRET` | Секрет подписи JWT |
+| `WEB_PORT` | Порт frontend, по умолчанию 8080 |
+
+Файл `.env` содержит секреты и не должен попадать в Git.
+
+```bash
 docker compose up -d --build
-# открыть http://localhost:8080
+docker compose ps
+curl -fsS http://localhost:8080/api/health
 ```
-Остановить: `docker compose down` (данные сохраняются в томах; `-v` — удалить и их).
 
-## Публикация в GitLab
+Ожидаемый ответ API: `{"ok":true}`. Интерфейс: [http://localhost:8080](http://localhost:8080).
+
+### Если backend запускается, но healthcheck сообщает unhealthy
+
+На некоторых образах Alpine `localhost` разрешается в IPv6, а backend слушает IPv4. Для локального запуска можно переопределить healthcheck:
+
 ```bash
-git init && git add . && git commit -m "Initial commit"
-git branch -M main
-git remote add origin git@gitlab.com:<группа>/<проект>.git
-git push -u origin main
+override="$(mktemp)"
+cat > "$override" <<'YAML'
+services:
+  backend:
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+YAML
+docker compose -f docker-compose.yml -f "$override" up -d --build --wait
 ```
-`.gitlab-ci.yml` проверяет бэкенд и собирает образы в Container Registry проекта.
+
+В production этот healthcheck уже настроен отдельным серверным override.
+
+### Управление контейнерами
+
+```bash
+docker compose ps             # состояние
+docker compose logs -f        # журналы
+docker compose logs -f backend
+docker compose stop           # остановить
+docker compose up -d --build  # обновить и запустить
+docker compose down           # удалить контейнеры, сохранив данные
+```
+
+**Важно:** не выполняй `docker compose down -v`, если нужно сохранить базу данных и Redis. Именованные тома `pgdata` и `redisdata` содержат постоянные данные. SQL-файл `db/init.sql` выполняется при первоначальной инициализации PostgreSQL; для последующего изменения схемы нужны миграции.
+
+## Разработка
+
+Проверка синтаксиса backend:
+
+```bash
+cd backend
+npm ci
+npm run check
+npm audit --omit=dev
+```
+
+Структура проекта:
+
+```text
+backend/
+  src/server.js         # API и WebSocket
+  package.json
+  Dockerfile
+frontend/
+  public/
+    index.html          # игра
+    js/auth.js          # вход, настройки, облачные сохранения
+    js/online.js        # мультиплеер и результаты
+  nginx.conf
+  Dockerfile
+db/
+  init.sql              # первоначальная схема PostgreSQL
+docker-compose.yml
+.env.example
+```
+
+## Production и автоматический деплой
+
+Публичный адрес: **[https://mw.redmadfox.win](https://mw.redmadfox.win)**.
+
+Проект работает в выделенном LXC-контейнере на Docker Compose. Внешний трафик проходит через Nginx и ModSecurity; TLS обслуживается Let's Encrypt с автоматическим продлением. PostgreSQL и Redis не публикуются наружу. Доступ к frontend на внутренней сети ограничен адресом reverse proxy.
+
+### Публикация изменений
+
+```bash
+git add .
+git commit -m "Describe changes"
+git push origin main
+```
+
+Серверный `systemd timer` проверяет ветку `main` примерно каждые 30 секунд после завершения предыдущей проверки. При новом коммите:
+
+1. Получает новую ревизию из GitHub.
+2. Проверяет конфигурацию и собирает образы.
+3. Проверяет синтаксис backend.
+4. Обновляет контейнеры и ожидает готовности сервисов.
+5. Проверяет frontend и `/api/health`.
+6. При ошибке пытается восстановить предыдущую успешно развёрнутую ревизию приложения.
+
+Откат кода не откатывает содержимое PostgreSQL или Redis. При изменении схемы БД заранее проверяй совместимость миграций и резервные копии. Скорость появления изменений зависит от времени сборки; это не мгновенный GitHub Actions webhook.
+
+### Диагностика (на сервере)
+
+```bash
+systemctl list-timers modern-warfare-deploy.timer
+journalctl -u modern-warfare-deploy.service -n 100 --no-pager
+journalctl -u modern-warfare-deploy.service -f
+systemctl start modern-warfare-deploy.service
+cat /var/lib/modern-warfare/last-deployed
+```
+
+Проверка снаружи:
+
+```bash
+curl -fsS https://mw.redmadfox.win/api/health
+```
+
+Production-секреты и override хранятся отдельно от Git-репозитория. Файл `.gitlab-ci.yml` остался от прежнего сценария GitLab и не отвечает за текущий деплой GitHub.
 
 ## API
-`POST /api/auth/register|login` · `GET /api/me` · `GET|PUT /api/settings` · `GET|PUT|DELETE /api/save` ·
-`POST /api/scores` · `GET /api/leaderboard` · `GET /api/stats` · `GET /api/online` · `WS /ws?token=…&room=main`
 
-## Что изменено в игре
-В исходный HTML добавлены только два скрипта: `js/auth.js` (вход, синхронизация `localStorage` ⇄ сервер каждые 4 с, лидерборд)
-и `js/online.js` (отправка результатов при гибели, отображение других игроков). Код игры не переписывался.
-Очки считает сервер: убийство ×10, эвакуация ×25, спасение ×25, постройка ×5, снабжение ×5.
+| Метод | Endpoint | Назначение |
+|---|---|---|
+| GET | `/api/health` | Проверка backend, PostgreSQL и Redis |
+| POST | `/api/auth/register` | Регистрация |
+| POST | `/api/auth/login` | Авторизация |
+| GET | `/api/me` | Текущий пользователь |
+| GET / PUT | `/api/settings` | Настройки |
+| GET / PUT / DELETE | `/api/save` | Облачное сохранение |
+| POST | `/api/scores` | Отправка результата |
+| GET | `/api/leaderboard` | Таблица лидеров |
+| GET | `/api/stats` | Статистика |
+| GET | `/api/online` | Число онлайн-игроков |
+| WS / WSS | `/ws?token=…&room=main` | Мультиплеер |
 
-## Прод
-Поставьте перед `frontend` HTTPS (Traefik/Caddy/nginx на хосте) — WebSocket автоматически переключится на `wss://`.
+В production используется `wss://mw.redmadfox.win/ws`. Не публикуй реальные JWT в примерах запросов, логах или скриншотах.
+
+## Игровые возможности
+
+- Пользовательские аккаунты и облачная синхронизация `localStorage` через `auth.js` каждые 4 секунды.
+- Отправка результатов и отображение других игроков через `online.js`.
+- Серверное начисление очков: убийство ×10, эвакуация ×25, спасение ×25, постройка ×5, снабжение ×5.
