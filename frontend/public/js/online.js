@@ -29,6 +29,11 @@ if (location.protocol === "http:" || location.protocol === "https:") {
   const palette=['#42b8ff','#ffb64c','#ac80ff','#37e2be','#ff74b8','#f1dc57','#61df73','#ff796f','#6a97ff','#b9dc64','#4db9bd','#d59aef','#ed9551','#78cad7','#de7b92','#c4c6ef'];
   const peers=new Map(), vehicleIds=new WeakMap();let nextVehicleId=1,ws,retry=1000,ready=false,stopped=false;
   const interpMs=105,staleMs=5000;
+  let world=null,timeNonce=0,timeSent=0,timePending=0,lastTimeRequest=-Infinity;
+  function syncWorld(m,half=0){if(!m||!Number.isFinite(m.ts)||!Number.isFinite(m.clock)||!['clear','rain','snow','fog','dust'].includes(m.wx))return;world={...m,anchor:performance.now()-Math.min(1000,Math.max(0,half))}}
+  function worldTime(){if(!world)return null;const elapsed=Math.max(0,performance.now()-world.anchor),now=world.ts+elapsed;return {clock:(world.clock+elapsed/30000)%24,wx:now>=world.nextWeatherAt&&world.nextWx?world.nextWx:world.wx}}
+  function requestTime(){if(!ready||ws?.readyState!==1)return;const now=performance.now();if(now-lastTimeRequest<2000)return;lastTimeRequest=now;timeSent=now;timePending=++timeNonce;ws.send(JSON.stringify({t:'time',nonce:timePending}))}
+
   function vid(v){if(!v)return 0;if(!vehicleIds.has(v))vehicleIds.set(v,nextVehicleId++);return vehicleIds.get(v)}
   const color=p=>palette[(Number(p.color)||0)%palette.length]||palette[0];
   const shadow=p=>color(p)+'a6';
@@ -37,9 +42,9 @@ if (location.protocol === "http:" || location.protocol === "https:") {
   function poseAt(track,now){const t=Math.min(1,Math.max(0,(now-track.at)/interpMs)),d=track.to,old=track.from;return {...d,x:old.x+(d.x-old.x)*t,y:old.y+(d.y-old.y)*t,a:old.a+Math.atan2(Math.sin(d.a-old.a),Math.cos(d.a-old.a))*t}}
   function track(old,value,now,reset){const current=old?poseAt(old,now):value;return {from:reset||Math.hypot(current.x-value.x,current.y-value.y)>500?value:current,to:value,at:now}}
   function accept(m){if(!m||typeof m.id!=='number')return;if(m.active===0||m.active===false){peers.delete(m.id);return}if(!Number.isFinite(m.x)||!Number.isFinite(m.y))return;const now=Date.now(),prior=peers.get(m.id),sx=m.sx||0,sy=m.sy||0,reset=!prior||prior.sx!==sx||prior.sy!==sy;if(prior&&m.seq&&prior.seq&&m.seq<=prior.seq)return;const p={id:m.id,n:m.n||'Союзник',color:Number.isFinite(m.color)?m.color:m.id%palette.length,sx,sy,seq:m.seq,seen:now,player:track(prior?.player,m,now,reset),squad:new Map(),vehicles:new Map()};for(const a of m.squad||[])if(Number.isFinite(a.x)&&Number.isFinite(a.y))p.squad.set(a.uid,track(prior?.squad.get(a.uid),a,now,reset));for(const v of m.vehicles||[])if(Number.isFinite(v.x)&&Number.isFinite(v.y))p.vehicles.set(v.id,track(prior?.vehicles.get(v.id),v,now,reset));peers.set(m.id,p)}
-  function connect(){if(stopped)return;const proto=location.protocol==='https:'?'wss':'ws';ws=new WebSocket(`${proto}://${location.host}/ws?room=main`);ws.onopen=()=>{retry=1000;ws.send(JSON.stringify({t:'auth',token:MWF.tok()}))};ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.t==='hello')ready=true;else if(m.t==='s')accept(m);else if(m.t==='l')peers.delete(m.id)};ws.onclose=e=>{ready=false;peers.clear();if(!stopped&&e.code!==4401)setTimeout(connect,retry=Math.min(retry*2,15000))};ws.onerror=()=>{};}
+  function connect(){if(stopped)return;const proto=location.protocol==='https:'?'wss':'ws';ws=new WebSocket(`${proto}://${location.host}/ws?room=main`);ws.onopen=()=>{retry=1000;ws.send(JSON.stringify({t:'auth',token:MWF.tok()}))};ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.t==='hello'){ready=true;syncWorld(m.world);lastTimeRequest=-Infinity;requestTime()}else if(m.t==='world'){if(m.nonce===timePending)syncWorld(m,(performance.now()-timeSent)/2)}else if(m.t==='s')accept(m);else if(m.t==='l')peers.delete(m.id)};ws.onclose=e=>{ready=false;peers.clear();if(!stopped&&e.code!==4401)setTimeout(connect,retry=Math.min(retry*2,15000))};ws.onerror=()=>{};}
   connect();
-  setInterval(()=>{if(ready&&ws?.readyState===1&&ws.bufferedAmount<32768){try{ws.send(JSON.stringify(snapshot()))}catch{}}},100);
+  setInterval(()=>{if(ready&&ws?.readyState===1&&ws.bufferedAmount<32768){try{ws.send(JSON.stringify(snapshot()));requestTime()}catch{}}},100);
   addEventListener('pagehide',()=>{stopped=true;ws?.close()});
   function eachPeer(fn,sameSector=true){const now=Date.now();for(const [id,p] of peers){if(now-p.seen>staleMs){peers.delete(id);continue}if(!sameSector||p.sx===SX&&p.sy===SY)fn(p,now)}}
   function drawWorld(vis,sh){eachPeer((p,now)=>{const vs=new Map();for(const [id,v] of p.vehicles){const a=poseAt(v,now);vs.set(id,a);if(!vis(a))continue;g.save();g.fillStyle=shadow(p);g.beginPath();g.ellipse(a.x+3,a.y+5,a.k==='fpv'?16:40,a.k==='fpv'?13:24,a.a,0,Math.PI*2);g.fill();g.restore();drawV({...a,sp:0,team:null})}
@@ -47,10 +52,12 @@ if (location.protocol === "http:" || location.protocol === "https:") {
     for(const a of p.squad.values())actor(a,false);actor(p.player,true);
   })}
   function label(a,text,p,extra=22){g.save();g.font='11px Consolas';g.textAlign='center';const w=g.measureText(text).width;g.fillStyle='rgba(10,14,12,.78)';g.fillRect(a.x-w/2-3,a.y-extra-12,w+6,14);g.fillStyle=color(p);g.fillText(text,a.x,a.y-extra);g.restore()}
-  function drawMap(ctx,k){eachPeer((p,now)=>{ctx.save();ctx.fillStyle=color(p);for(const a of p.squad.values()){const q=poseAt(a,now);ctx.fillRect(q.x*k-2,q.y*k-2,4,4)}const q=poseAt(p.player,now);ctx.beginPath();ctx.arc(q.x*k,q.y*k,5,0,Math.PI*2);ctx.fill();ctx.font='12px Consolas';ctx.fillText(p.n,q.x*k+7,q.y*k-7);ctx.restore()})}
+  function drawMap(ctx,k){eachPeer((p,now)=>{ctx.save();ctx.fillStyle=color(p);for(const v of p.vehicles.values()){const q=poseAt(v,now);ctx.strokeStyle=color(p);ctx.strokeRect(q.x*k-4,q.y*k-4,8,8)}for(const a of p.squad.values()){const q=poseAt(a,now);ctx.fillRect(q.x*k-2,q.y*k-2,4,4)}const q=poseAt(p.player,now);ctx.beginPath();ctx.arc(q.x*k,q.y*k,5,0,Math.PI*2);ctx.fill();ctx.font='12px Consolas';ctx.fillText(p.n,q.x*k+7,q.y*k-7);ctx.restore()})}
   function drawMiniMap(mp){eachPeer((p,now)=>{for(const a of p.squad.values())mp(poseAt(a,now),color(p));mp(poseAt(p.player,now),color(p))})}
   function drawStatus(){let others=[];eachPeer(p=>{if(p.sx!==SX||p.sy!==SY)others.push(`${p.n}: ${p.sx},${p.sy}`)},false);if(!others.length)return;g.save();g.font='12px Consolas';g.fillStyle='#cdd9e1';g.fillText('Другие сектора: '+others.slice(0,3).join(' · '),10,H-45);g.restore()}
-  window.MWFNet={drawWorld,drawMap,drawMiniMap,drawStatus};
+  function visibleAllies(test){let count=0;eachPeer((p,now)=>{for(const t of [p.player,...p.squad.values()]){const a=poseAt(t,now),v=p.vehicles.get(a.ride);if(v&&v.to.k!=='fpv')continue;if(a.hp>0&&a.st!=='d'&&test(a))count++}});return count}
+  function otherSectors(){const list=[];eachPeer(p=>{if(p.sx!==SX||p.sy!==SY)list.push(p.n+': ['+p.sx+', '+p.sy+']')},false);return list.length?' · Другие секторы: '+list.join('; '):''}
+  window.MWFNet={drawWorld,drawMap,drawMiniMap,drawStatus,visibleAllies,worldTime,otherSectors};
 })();
 
 }

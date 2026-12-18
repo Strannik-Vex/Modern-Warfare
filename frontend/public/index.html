@@ -19,8 +19,8 @@ const R=Math.random,rr=(a,b)=>a+R()*(b-a),pick=a=>a[R()*a.length|0],cl=(v,a,b)=>
 function hash(x,y,s){let h=(x*374761393+y*668265263+(s|0)*1442695041)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296}
 function rng(s){let a=s>>>0;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function vn(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),u=x-xi,v=y-yi,a=hash(xi,yi,s),b=hash(xi+1,yi,s),c=hash(xi,yi+1,s),d=hash(xi+1,yi+1,s),su=u*u*(3-2*u),sv=v*v*(3-2*v);return a+(b-a)*su+(c-a)*sv+(a-b-c+d)*su*sv}
-const KB={up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',reload:'KeyR',use:'KeyE',pick:'KeyF',gren:'KeyG',swap:'KeyQ',inv:'Tab',map:'KeyM',quests:'KeyJ',crouch:'KeyC',prone:'ControlLeft',sprint:'ShiftLeft',build:'KeyB',nv:'KeyN',link:'KeyU',fill:'KeyY',jam:'KeyL',rec:'KeyI',air:'KeyO',rad:'KeyP',heal:'KeyH',squad:'KeyV',arty:'KeyK',move:'KeyX',split:'KeyZ',pause:'Escape'};
-const KN={up:'Вверх',down:'Вниз',left:'Влево',right:'Вправо',reload:'Перезарядка',use:'Взаимодействие',pick:'Подобрать',gren:'Граната',swap:'Смена оружия',inv:'Инвентарь',map:'Карта',quests:'Задания',crouch:'Присесть',prone:'Лечь',sprint:'Бег',build:'Строительство',nv:'ПНВ вкл/выкл',link:'Подключиться к дрону',fill:'Засыпать яму',jam:'Станция защиты от дронов',rec:'Запись игры (военкор)',air:'Авиаудар (нужен радист)',rad:'Рация — вызвать подмогу',heal:'Помощь раненому',squad:'Отряд',arty:'Артудар',move:'Отряд в точку',split:'Разделить отряд',pause:'Пауза'};
+const KB={up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',reload:'KeyR',use:'KeyE',pick:'KeyF',gren:'KeyG',swap:'KeyQ',inv:'Tab',map:'KeyM',quests:'KeyJ',crouch:'KeyC',prone:'ControlLeft',sprint:'ShiftLeft',build:'KeyB',nv:'KeyN',link:'KeyU',fill:'KeyY',jam:'KeyL',rec:'KeyI',photo:'F2',archive:'F3',air:'KeyO',rad:'KeyP',heal:'KeyH',squad:'KeyV',arty:'KeyK',move:'KeyX',split:'KeyZ',pause:'Escape'};
+const KN={up:'Вверх',down:'Вниз',left:'Влево',right:'Вправо',reload:'Перезарядка',use:'Взаимодействие',pick:'Подобрать',gren:'Граната',swap:'Смена оружия',inv:'Инвентарь',map:'Карта',quests:'Задания',crouch:'Присесть',prone:'Лечь',sprint:'Бег',build:'Строительство',nv:'ПНВ вкл/выкл',link:'Подключиться к дрону',fill:'Засыпать яму',jam:'Станция защиты от дронов',rec:'Запись игры (военкор)',photo:'Фотография (военкор)',archive:'Архив репортажей (военкор)',air:'Авиаудар (нужен радист)',rad:'Рация — вызвать подмогу',heal:'Помощь раненому',squad:'Отряд',arty:'Артудар',move:'Отряд в точку',split:'Разделить отряд',pause:'Пауза'};
 const S={gfx:'med',fps:60,part:true,draw:1,npc:60};
 const GF={low:{p:80,sim:900,npc:30},med:{p:220,sim:1400,npc:60},high:{p:500,sim:2000,npc:110}};
 try{const o=JSON.parse(localStorage.mwfS||'{}');Object.assign(S,o.S);Object.assign(KB,o.KB)}catch(e){}
@@ -63,6 +63,7 @@ const SPEC={
  press:{n:'Военкор',w:['pst'],spd:1.05,gr:0,med:3,mat:0,c:'#447293',bino:1,playerOnly:1}};
 const POI={base:[192,344,20],med:[160,322,11],town:[335,192,26],ind:[48,192,26],vill:[192,192,22],chk:[192,105,14],ebase:[192,40,18]};
 const PN={base:'Военная база',med:'Медпункт',town:'Город',ind:'Промзона',vill:'Гражданские',chk:'Блокпост',ebase:'Вражеская база',forest:'Лесополоса',rural:'Сельская местность'};
+const sectorSeed=(sx,sy)=>(Math.imul(sx,73856093)^Math.imul(sy,19349663))|0;
 let SEC=0,SX=0,SY=0;const SECS=new Map(),OWN={},CP={},CAPK=['chk','ind','vill','town','ebase'],DRAWK=['base','chk','ind','vill','town','ebase'];
 function resetOwn(){OWN.base=OWN.med='a';for(const k of CAPK)OWN[k]='e';for(const k in CP)delete CP[k]}resetOwn();
 const CALL=['Волк','Грач','Барс','Док','Тень','Кедр','Ястреб','Лис','Север','Сокол','Бурый','Ворон'],NAMES=['Иван','Пётр','Арсений','Глеб','Артём','Макар','Денис','Ильдар','Роман','Тимур'];
@@ -70,27 +71,28 @@ const ALD=[['Волк','assault'],['Грач','scout'],['Барс','mg'],['До�
 const TRAIT=['спокойный','нервный','бодрый','угрюмый'];
 // ================= МИР =================
 const dug=new Set(),spawnDead=new Set(),bhp=new Map(),built=[];
-function tile(x,y){if(x<0||y<0||x>=WT||y>=WT)return 2;if(dug.has(x+','+y))return 4;
+function tile(x,y){return dug.has(x+','+y)?4:baseTile(x,y)}
+function baseTile(x,y){if(x<0||y<0||x>=WT||y>=WT)return 2;
  if(Math.abs(x-(112+Math.sin(y/17)*7))<3)return Math.abs(y-192)<3?1:2;
  if(Math.abs(y-192)<2||Math.abs(x-192)<2)return 1;
  return vn(x/9,y/9,5+SEC)>.62?3:0}
-function zone(tx,ty){for(const k in POI){const p=POI[k];if(Math.hypot(tx-p[0],ty-p[1])<p[2])return k}return tile(tx,ty)==3?'forest':'rural'}
+function zone(tx,ty){for(const k in POI){const p=POI[k];if(Math.hypot(tx-p[0],ty-p[1])<p[2])return k}return baseTile(tx,ty)==3?'forest':'rural'}
 const chunks=new Map();
 function chunk(cx,cy){const k=cx+','+cy;let c=chunks.get(k);if(!c){c={cx,cy,o:[],cv:null,dirty:1};chunks.set(k,c);gen(c)}return c}
 function freeRect(c,x,y,w,h){for(const o of c.o)if(o.t=='b'&&Math.abs(o.x-x)<(o.w+w)/2+14&&Math.abs(o.y-y)<(o.h+h)/2+14)return 0;
- for(const[px,py]of[[x-w/2,y-h/2],[x+w/2,y-h/2],[x-w/2,y+h/2],[x+w/2,y+h/2],[x,y]]){const t=tile(px/T|0,py/T|0);if(t==1||t==2)return 0}return 1}
+ for(const[px,py]of[[x-w/2,y-h/2],[x+w/2,y-h/2],[x-w/2,y+h/2],[x+w/2,y+h/2],[x,y]]){const t=baseTile(px/T|0,py/T|0);if(t==1||t==2)return 0}return 1}
 function gen(c){const r=rng(c.cx*7919+c.cy*104729+3+SEC*977),ox=c.cx*CS,oy=c.cy*CS,z=zone(c.cx*CH+8,c.cy*CH+8);
- const ps=()=>[ox+40+r()*(CS-80),oy+40+r()*(CS-80)];
+ const range=(a,b)=>a+r()*(b-a),choose=a=>a[Math.floor(r()*a.length)];const ps=()=>[ox+40+r()*(CS-80),oy+40+r()*(CS-80)];
  const nt=z=='forest'?26:z=='rural'?5:z=='vill'?3:z=='town'?2:0;
- for(let i=0;i<nt;i++){const[x,y]=ps(),t=tile(x/T|0,y/T|0);if(t==0||t==3)c.o.push({t:'t',x,y,r:rr(11,17)})}
- for(let i=0;i<3;i++){const[x,y]=ps();if(tile(x/T|0,y/T|0)<2)c.o.push({t:'r',x,y,r:rr(7,12)})}
+ for(let i=0;i<nt;i++){const[x,y]=ps(),t=baseTile(x/T|0,y/T|0);if(t==0||t==3)c.o.push({t:'t',x,y,r:range(11,17)})}
+ for(let i=0;i<3;i++){const[x,y]=ps();if(baseTile(x/T|0,y/T|0)<2)c.o.push({t:'r',x,y,r:range(7,12)})}
  const nb={town:12,ind:8,vill:9,chk:2,med:0,base:4,ebase:4}[z]||0;
- for(let i=0;i<nb*3;i++){const w=z=='ind'?rr(300,420):rr(190,300),h=z=='ind'?rr(210,290):rr(150,220),[x,y]=ps();if((z=='base'||z=='ebase')&&Math.hypot(x-POI[z][0]*T,y-POI[z][1]*T)<460)continue;
+ for(let i=0;i<nb*3;i++){const w=z=='ind'?range(300,420):range(190,300),h=z=='ind'?range(210,290):range(150,220),[x,y]=ps();if((z=='base'||z=='ebase')&&Math.hypot(x-POI[z][0]*T,y-POI[z][1]*T)<460)continue;
   if(x-w/2<ox+8||x+w/2>ox+CS-8||y-h/2<oy+8||y+h/2>oy+CS-8||!freeRect(c,x,y,w,h))continue;
-  const id=c.cx+','+c.cy+','+i,mh=z=='ind'?600:350;let hp=bhp.has(id)?bhp.get(id):(z=='vill'?mh*rr(.05,.6):mh);
-  c.o.push({t:'b',id,x,y,w,h,hp,mhp:mh,col:pick(['#8a7a62','#7d8077','#9a8466','#6d7a6a'])});for(let q=0;q<3;q++)if(r()<.55)c.o.push({t:'l',x:x+(r()-.5)*(w-44),y:y+(r()-.5)*(h-44)-6,k:pick(['ammo','med','mat','gren','water','cash','cash']),n:1})}
+  const id=c.cx+','+c.cy+','+i,mh=z=='ind'?600:350;const initialHp=z=='vill'?mh*range(.05,.6):mh;let hp=bhp.has(id)?bhp.get(id):initialHp;
+  c.o.push({t:'b',id,x,y,w,h,hp,mhp:mh,col:choose(['#8a7a62','#7d8077','#9a8466','#6d7a6a'])});for(let q=0;q<3;q++)if(r()<.55)c.o.push({t:'l',x:x+(r()-.5)*(w-44),y:y+(r()-.5)*(h-44)-6,k:choose(['ammo','med','mat','gren','water','cash','cash']),n:1})}
  if(z=='med'&&Math.floor(POI.med[0]*T/CS)==c.cx&&Math.floor(POI.med[1]*T/CS)==c.cy)c.o.push({t:'b',id:'hosp',x:POI.med[0]*T,y:POI.med[1]*T-170,w:340,h:190,hp:900,mhp:900,col:'#cfd2c8',hosp:1});
- if(z=='base'||z=='chk'||z=='ebase'){const p=POI[z];for(let a=0;a<6.28;a+=.16){const x=p[0]*T+Math.cos(a)*p[2]*T*.7,y=p[1]*T+Math.sin(a)*p[2]*T*.7;if(x>=ox&&x<ox+CS&&y>=oy&&y<oy+CS&&(z!='base'||(a<2.8||a>3.4))&&tile(x/T|0,y/T|0)<2)c.o.push({t:'s',x,y,w:34,h:16,hp:120,mhp:120})}}
+ if(z=='base'||z=='chk'||z=='ebase'){const p=POI[z];for(let a=0;a<6.28;a+=.16){const x=p[0]*T+Math.cos(a)*p[2]*T*.7,y=p[1]*T+Math.sin(a)*p[2]*T*.7;if(x>=ox&&x<ox+CS&&y>=oy&&y<oy+CS&&(z!='base'||(a<2.8||a>3.4))&&baseTile(x/T|0,y/T|0)<2)c.o.push({t:'s',x,y,w:34,h:16,hp:120,mhp:120})}}
  const sp=(n,f)=>{for(let i=0;i<n;i++){const id='s'+c.cx+','+c.cy+','+i+f.name;if(spawnDead.has(id))continue;const[x,y]=ps();if(tile(x/T|0,y/T|0)<3&&!c.o.some(o=>o.t=='b'&&Math.abs(o.x-x)<o.w/2+16&&Math.abs(o.y-y)<o.h/2+16))f(x,y,id)}};
  const en=(x,y,id)=>mkA('e',x,y,id),ci=(x,y,id)=>mkA('c',x,y,id),al=(x,y,id)=>mkA('a',x,y,id),wd=(x,y,id)=>{const a=mkA(R()<.5?'a':'c',x,y,id);a.hp=14;a.st='w'};
  const sg=(n,f,gr)=>{const[cx0,cy0]=ps();if(tile(cx0/T|0,cy0/T|0)==2)return;for(let i=0;i<n;i++){const id='s'+c.cx+','+c.cy+',g'+gr+'_'+i;if(spawnDead.has(id))continue;const a=R()*6.28,d=R()*75,x=cx0+Math.cos(a)*d,y=cy0+Math.sin(a)*d;if(tile(x/T|0,y/T|0)!=2&&!c.o.some(o=>o.t=='b'&&Math.abs(o.x-x)<o.w/2+16&&Math.abs(o.y-y)<o.h/2+16))f(x,y,id)}},gn=()=>6+(R()*4|0);
@@ -122,8 +124,8 @@ function mkA(t,x,y,id,o){const k=pick(Object.keys(SPEC).filter(k=>!SPEC[k].playe
  if(t=='a'&&!id)a.mode='follow';if(t=='a'&&id)a.mode='hold';if(t=='c'){a.mode='';a.hp=60}if(t=='e')a.hp=70;if(o)Object.assign(a,o);A.push(a);return a}
 function say(e,txt){e.say=txt;e.sayT=4;if(e.t=='a')snd('beep',e.x,e.y)}
 function note(t){NF.unshift({t,l:7});if(NF.length>6)NF.pop()}
-function newGame(sk){P={x:POI.base[0]*T,y:POI.base[1]*T+90,a:0,hp:100,st:100,bl:0,pose:0,spec:sk,w:SPEC[sk].w.slice(),mag:{},res:{},cur:0,gr:{frag:SPEC[sk].gr,smoke:1,flash:1},gt:'frag',med:SPEC[sk].med,mat:SPEC[sk].mat,water:1,fuel:0,rl:0,cd:0,heat:0,veh:null,carry:null,dead:0,ph:0,fl:0,kills:0,money:500,stock:{tur:0,mine:0,fpv:0,fpvn:0,fpvr:0,jam:0}};
- for(const w of P.w){P.mag[w]=WPN[w].mag;P.res[w]=Math.round(WPN[w].mag*(w=='pst'?3:4)*(SPEC[sk].ammo||1))}
+function newGame(sk){pressStopRecording();P={x:POI.base[0]*T,y:POI.base[1]*T+90,a:0,hp:100,st:100,bl:0,pose:0,spec:sk,w:SPEC[sk].w.slice(),mag:{},res:{},cur:0,gr:{frag:SPEC[sk].gr,smoke:1,flash:1},gt:'frag',med:SPEC[sk].med,mat:SPEC[sk].mat,water:1,fuel:0,rl:0,cd:0,heat:0,veh:null,carry:null,dead:0,ph:0,fl:0,kills:0,money:500,stock:{tur:0,mine:0,fpv:0,fpvn:0,fpvr:0,jam:0}};
+ if(sk==='press')pressState();for(const w of P.w){P.mag[w]=WPN[w].mag;P.res[w]=Math.round(WPN[w].mag*(w=='pst'?3:4)*(SPEC[sk].ammo||1))}
  A=[];V=[];TU=[];MN=[];PITS=[];GRV=[];AIR=[];REIN=[];VANCD=0;brot=0;dtype=0;reconMarks=[];wv={t:40,n:0};SHOPS.length=0;SHOPS.push({x:POI.base[0]*T-90,y:POI.base[1]*T+60},{x:POI.med[0]*T-70,y:POI.med[1]*T+60});BL=[];PT=[];GR=[];SM=[];CR=[];NF=[];chunks.clear();SEC=0;SX=0;SY=0;SECS.clear();resetOwn();dug.clear();spawnDead.clear();bhp.clear();built.length=0;ctrl={chk:0};rep=0;clock=8;cnt={kill:0,evac:0,resc:0,build:0,sup:0};QL=[];
  ALD.forEach((d,i)=>{const sp=SPEC[d[1]];mkA('a',P.x-120+i*45,P.y+50,'',{call:d[0],k:d[1],w:sp.w[0],mag:WPN[sp.w[0]].mag,col:sp.c,uid:gid++,mode:i<3?'follow':'hold'})});
  V.push(mkV('jeep',POI.base[0]*T+170,POI.base[1]*T+60),mkV('amb',POI.med[0]*T+90,POI.med[1]*T+20),mkV('jeep',POI.town[0]*T,POI.town[1]*T+160),mkV('truck',POI.base[0]*T+240,POI.base[1]*T+60),mkV('apc',POI.base[0]*T+320,POI.base[1]*T+60),mkV('tank',POI.base[0]*T+400,POI.base[1]*T+60),mkV('fpv',POI.base[0]*T+60,POI.base[1]*T+130),mkV('fpv',POI.base[0]*T+90,POI.base[1]*T+130));
@@ -202,7 +204,7 @@ function boom(x,y,r,d,own){snd('boom',x,y);shake=Math.max(shake,12);shot={x,y,t:
  for(const v of V){if(own=='e'&&v.team=='e')continue;const dd=Math.hypot(v.x-x,v.y-y);if(dd<r&&v.hp>0)v.hp-=d*(1-dd/r)*.6}
  ncs(x,y,r+200,c=>{for(const o of c.o){if(o.t=='b'||o.t=='s'){const dx=Math.max(0,Math.abs(o.x-x)-o.w/2),dy=Math.max(0,Math.abs(o.y-y)-o.h/2);if(Math.hypot(dx,dy)<r){const was=o.hp;o.hp-=d*3*(1-Math.hypot(dx,dy)/r);if(o.t=='b')bhp.set(o.id,o.hp);if(was>0&&o.hp<=0){for(let i=0;i<12;i++)part(o.x+rr(-o.w/2,o.w/2),o.y+rr(-o.h/2,o.h/2),rr(-60,60),rr(-60,60),1.5,'#777',9)}}}
   if(o.t=='t'&&Math.hypot(o.x-x,o.y-y)<r*.5)o.r=0.1}});}
-function die(){P.dead=1;st='dead';pan='dead';open(`<h2>ВЫ ПОГИБЛИ</h2><p>Бой окончен. Отряд ждёт на базе.</p><button onclick="respawn()">Вернуться на базу</button> <button onclick=\"vanRespawn()\">Вызвать буханку с солдатами (на месте гибели)</button><div style=\"margin-top:6px;color:#e6d36a\">${bt<VANCD?'Буханка занята ещё '+Math.ceil(VANCD-bt)+' с':'Буханка готова'}</div>`)}
+function die(){pressStopRecording();P.dead=1;st='dead';pan='dead';open(`<h2>ВЫ ПОГИБЛИ</h2><p>Бой окончен. Отряд ждёт на базе.</p><button onclick="respawn()">Вернуться на базу</button> <button onclick=\"vanRespawn()\">Вызвать буханку с солдатами (на месте гибели)</button><div style=\"margin-top:6px;color:#e6d36a\">${bt<VANCD?'Буханка занята ещё '+Math.ceil(VANCD-bt)+' с':'Буханка готова'}</div>`)}
 function respawn(){P.dead=0;P.hp=70;P.bl=0;P.x=POI.base[0]*T;P.y=POI.base[1]*T+90;P.carry=null;P.veh=null;rep-=2;st='play';closeP()}
 // ================= ИИ =================
 function wp(e){return WPN[e.w]||WPN.pst}
@@ -359,12 +361,12 @@ function updCap(dt){if(P.dead)return;for(const k of CAPK){const p=POI[k],cx=p[0]
 function capt(k){P.money+=k=='ebase'?1500:400;rep+=10;qprog('cap');if(k=='chk')ctrl.chk=1;note(k=='ebase'?'★ Вражеская база захвачена!':'★ Точка захвачена: '+PN[k]+' (+$400)');const p=POI[k];for(let i=0;i<3;i++)mkA('a',p[0]*T+rr(-60,60),p[1]*T+rr(-60,60),'g'+k+i+SX+SY)}
 function wrapEdge(){if(P.dead)return;const o=P.veh||P,m=T*2.5;let dx=0,dy=0;if(o.x<m)dx=-1;else if(o.x>WP_-m)dx=1;if(o.y<m)dy=-1;else if(o.y>WP_-m)dy=1;if(!dx&&!dy)return;
  const fx=dx?(dx<0?WP_-m*3:m*3):o.x,fy=dy?(dy<0?WP_-m*3:m*3):o.y,keep=V.filter(v=>v==P.veh||dist(v,o)<350),rest=V.filter(v=>!keep.includes(v));
- SECS.set(SX+','+SY,{dug:[...dug],sd:[...spawnDead],bhp:[...bhp],built:built.slice(),OWN:{...OWN},CP:{...CP},V:rest,TU,MN,PITS,GRV});SX+=dx;SY+=dy;SEC=SX*7+SY*13;
- dug.clear();spawnDead.clear();bhp.clear();built.length=0;chunks.clear();resetOwn();V=keep;TU=[];MN=[];PITS=[];GRV=[];const d=SECS.get(SX+','+SY);
+ SECS.set(SX+','+SY,{dug:[...dug],sd:[...spawnDead],bhp:[...bhp],built:built.slice(),OWN:{...OWN},CP:{...CP},V:rest,TU,MN,PITS,GRV});SX+=dx;SY+=dy;SEC=sectorSeed(SX,SY);
+ dug.clear();spawnDead.clear();bhp.clear();built.length=0;chunks.clear();resetOwn();V=keep.slice();TU=[];MN=[];PITS=[];GRV=[];const d=SECS.get(SX+','+SY);
  if(d){d.dug.forEach(k=>dug.add(k));d.sd.forEach(k=>spawnDead.add(k));d.bhp.forEach(([k,v])=>bhp.set(k,v));d.built.forEach(b=>built.push(b));Object.assign(OWN,d.OWN);Object.assign(CP,d.CP);d.V.forEach(v=>V.push(v));TU=d.TU;MN=d.MN;PITS=d.PITS||[];GRV=d.GRV||[]}
  for(const b of built)if(b[0]!='d')chunk(Math.floor(b[1]/CS),Math.floor(b[2]/CS)).o.push({t:b[0],x:b[1],y:b[2],w:b[3],h:b[4],hp:b[5],mhp:b[0]=='s'?120:Math.max(b[3],b[4])>60?500:220});
  let nx=fx,ny=fy;for(let i=0;i<60;i++){const x=fx+(i?rr(-1,1)*i*12:0),y=fy+(i?rr(-1,1)*i*12:0);if(!blocked(x,y,28)){nx=x;ny=y;break}}
- const ddx=nx-o.x,ddy=ny-o.y;for(const v of V){v.x+=ddx;v.y+=ddy}
+ const ddx=nx-o.x,ddy=ny-o.y;for(const v of keep){v.x+=ddx;v.y+=ddy}
  A=A.filter(a=>a.t=='a'&&!a.id&&a.st!='d'&&a.st!='c');if(P.carry&&!A.includes(P.carry))P.carry=null;for(const a of A)if(!a.veh){a.x=nx+rr(-70,70);a.y=ny+rr(-70,70);a.hx=a.x;a.hy=a.y}
  P.x=nx;P.y=ny;BL=[];GR=[];PT=[];SM=[];CR=[];act=[];cam.x=P.x;cam.y=P.y;shot.t=-9;note('Переход в сектор ['+SX+','+SY+']'+(SX||SY?': вражеская территория':': ваш родной сектор'))}
 function build2(m,k){const bl=blocked(m.x,m.y,14),ch=()=>chunk(Math.floor(m.x/CS),Math.floor(m.y/CS));
@@ -445,7 +447,8 @@ function updBuzz(dt){if(!AC)return;try{if(!BUZ){const o1=AC.createOscillator(),o
  BUZ.gn.gain.setTargetAtTime(vol,t,.08);BUZ.o1.frequency.setTargetAtTime(150+Math.min(140,sp*.3),t,.1);BUZ.o2.frequency.setTargetAtTime(157+Math.min(140,sp*.3),t,.1);BUZ.lfo.frequency.setTargetAtTime(32+Math.min(40,sp*.1),t,.1);if(BUZ.pa)BUZ.pa.pan.setTargetAtTime(own?0:cl((b.x-P.x)/500,-1,1),t,.1)}catch(e){}}
 function buzzOff(){try{if(BUZ)BUZ.gn.gain.setTargetAtTime(0,AC.currentTime,.05)}catch(e){}}
 
-function update(dt){bt+=dt;clock=(clock+dt*24/720)%24;wxT-=dt;if(wxT<0){wxT=rr(90,200);wx=pick(['clear','clear','rain','fog','snow','dust'])}
+function tickWorld(dt,active){const world=window.MWFNet?.worldTime?.();if(world){clock=world.clock;wx=world.wx;return}if(active){clock=(clock+dt*24/720)%24;wxT-=dt;if(wxT<0){wxT=rr(90,200);wx=pick(['clear','clear','rain','fog','snow','dust'])}}}
+function update(dt){pressTick(dt);bt+=dt;
  for(const n of NF)n.l-=dt;if(bt%2<dt)A=A.filter(e=>!(e.st=='d'&&e.clean&&bt-e.dT>120));P.inb=null;ncs(P.x,P.y,10,c=>{for(const o of c.o)if(o.t=='b'&&o.hp>0&&Math.abs(o.x-P.x)<o.w/2-8&&Math.abs(o.y-P.y)<o.h/2-8)P.inb=o});if(P.inb&&P.inb.hosp&&!P.dead)P.hp=Math.min(100,P.hp+3*dt);updP(dt);updCap(dt);updTU(dt);if(P.mfT>0){P.mfT-=dt;if(P.mfT<=0)P.mf=0}wv.t-=dt;if(wv.t<=0&&!P.dead){wv.n++;wv.t=Math.max(50,100-wv.n*4);raid()}
  if(bt%.5<dt||!act.length){act=A.filter(e=>e.st!='d'||0).filter(e=>Math.hypot(e.x-P.x,e.y-P.y)<GF[S.gfx].sim).sort((a,b)=>dist(a,P)-dist(b,P)).slice(0,S.npc);
   if(A.length>260){A=A.filter(e=>!(e.st=='d'&&dist(e,P)>1500)&&!e.gone)}}
@@ -558,7 +561,7 @@ function render(dt){const gf=GF[S.gfx];g.setTransform(1,0,0,1,0,0);g.fillStyle='
  if(P.hasNV&&P.nvOn&&!P.veh){if(dark()>.05)nvFx();else{g.fillStyle='#8f8';g.font='12px Consolas';g.fillText('ПНВ включён (днём не нужен)',W-210,24)}}if(wx=='rain'||wx=='snow'){g.strokeStyle='rgba(180,200,230,.5)';g.fillStyle='rgba(255,255,255,.8)';const n=S.part?(S.gfx=='low'?60:S.gfx=='med'?150:300):0,t=performance.now()/1000;for(let i=0;i<n;i++){const x=(hash(i,1,1)*W+t*(wx=='rain'?60:15)*(1+hash(i,2,2)))%W,y=(hash(i,3,3)*H+t*(wx=='rain'?900:90)*(.6+hash(i,4,4)))%H;if(wx=='rain'){g.beginPath();g.moveTo(x,y);g.lineTo(x-3,y+14);g.stroke()}else g.fillRect(x,y,2,2)}g.fillStyle='rgba(20,30,50,.15)';g.fillRect(0,0,W,H)}
  if(wx=='fog'){const fg=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.28,W/2,H/2,Math.max(W,H)*.65);fg.addColorStop(0,'rgba(150,158,150,0)');fg.addColorStop(1,'rgba(150,158,150,.3)');g.fillStyle=fg;g.fillRect(0,0,W,H)}if(wx=='dust'){g.fillStyle='rgba(170,140,80,.25)';g.fillRect(0,0,W,H)}
  hud()}
-function hud(){const p=P;wptHud();window.MWFNet?.drawStatus();if(gameRecorder&&gameRecorder.state==='recording'){g.fillStyle='#d66';g.font='bold 14px Consolas';g.fillText('● REC · I — стоп',12,Math.max(85,H-85))}else if(P.spec=='press'){g.fillStyle='#9dd4e6';g.font='12px Consolas';g.fillText('Военкор · I — запись игры',12,Math.max(85,H-85))}g.fillStyle='rgba(20,24,16,.7)';g.fillRect(W/2-130,40,260,22);g.fillStyle='#e6d36a';g.font='bold 14px Consolas';g.fillText('$ '+Math.round(p.money||0)+(p.mfT>0?'  +'+p.mf:'')+'  · волна '+wv.n,W/2-122,56);if(p.veh&&p.veh.k=='fpv')fpvHud();else if(p.veh){g.fillStyle='#d3d9bd';g.font='13px Consolas';g.fillText(({jeep:'Внедорожник',amb:'Медмашина',truck:'Грузовик',apc:'БТР',tank:'Танк (ЛКМ — выстрел, башня за мышью)',buggy:'Багги',tech:'Пикап с пулемётом',bmp:'БМП'})[p.veh.k]+' · корпус '+Math.round(p.veh.hp)+' · топливо '+Math.round(p.veh.fuel)+(p.veh.k=='tank'?' · снарядов '+p.veh.sh:''),20,H-20)}g.font='13px Consolas';g.textBaseline='alphabetic';const bar=(x,y,w,v,c,l)=>{g.fillStyle='rgba(20,24,16,.7)';g.fillRect(x,y,w,12);g.fillStyle=c;g.fillRect(x+1,y+1,(w-2)*cl(v/100,0,1),10);g.fillStyle='#e8edd5';g.font='11px Consolas';g.fillText(l,x+4,y+10)};
+function hud(){const p=P;wptHud();window.MWFNet?.drawStatus();pressHud();g.fillStyle='rgba(20,24,16,.7)';g.fillRect(W/2-130,40,260,22);g.fillStyle='#e6d36a';g.font='bold 14px Consolas';g.fillText('$ '+Math.round(p.money||0)+(p.mfT>0?'  +'+p.mf:'')+'  · волна '+wv.n,W/2-122,56);if(p.veh&&p.veh.k=='fpv')fpvHud();else if(p.veh){g.fillStyle='#d3d9bd';g.font='13px Consolas';g.fillText(({jeep:'Внедорожник',amb:'Медмашина',truck:'Грузовик',apc:'БТР',tank:'Танк (ЛКМ — выстрел, башня за мышью)',buggy:'Багги',tech:'Пикап с пулемётом',bmp:'БМП'})[p.veh.k]+' · корпус '+Math.round(p.veh.hp)+' · топливо '+Math.round(p.veh.fuel)+(p.veh.k=='tank'?' · снарядов '+p.veh.sh:''),20,H-20)}g.font='13px Consolas';g.textBaseline='alphabetic';const bar=(x,y,w,v,c,l)=>{g.fillStyle='rgba(20,24,16,.7)';g.fillRect(x,y,w,12);g.fillStyle=c;g.fillRect(x+1,y+1,(w-2)*cl(v/100,0,1),10);g.fillStyle='#e8edd5';g.font='11px Consolas';g.fillText(l,x+4,y+10)};
  g.fillStyle='rgba(20,24,16,.7)';g.fillRect(10,H-96,250,86);bar(18,H-90,170,p.hp,p.bl?'#b33':'#6a9a3a','ЗДОРОВЬЕ'+(p.bl?' (кровь!)':''));bar(18,H-74,170,p.st,'#c9b24a','ВЫНОСЛИВОСТЬ');
  const w=weapon(),id=p.w[p.cur];g.font='14px Consolas';g.fillStyle='#e8edd5';g.fillText(w.n+'  '+p.mag[id]+' / '+p.res[id]+(p.rl>0?'  ПЕРЕЗАРЯДКА':''),18,H-48);g.font='11px Consolas';g.fillText(`Гр:${p.gr[p.gt]} (${p.gt})  Аптечки:${p.med}  Матер:${Math.round(p.mat)}  Поза:${['стоя','присед','лёжа'][p.pose]}  ${SPEC[p.spec].n}`,18,H-30);g.fillText(`Репутация:${rep}  Время:${String(clock|0).padStart(2,'0')}:${String((clock%1)*60|0).padStart(2,'0')}  Погода:${{clear:'ясно',rain:'дождь',fog:'туман',snow:'снег',dust:'пыль'}[wx]}`,18,H-16);
  if(p.veh){g.fillText(`Техника: прочность ${Math.round(p.veh.hp)}  топливо ${Math.round(p.veh.fuel)}  скорость ${Math.round(Math.abs(p.veh.sp))}`,270,H-16)}
@@ -577,27 +580,171 @@ function hud(){const p=P;wptHud();window.MWFNet?.drawStatus();if(gameRecorder&&g
  g.strokeStyle='#e8edd5';g.beginPath();g.arc(ms.x,ms.y,6+P.heat*2,0,6.3);g.stroke()}
 // ================= UI / ПАНЕЛИ / СОХРАНЕНИЯ =================
 function open(h){pn.style.maxWidth='';pn.innerHTML=h;pn.style.display='block'}
-function closeP(){pan=null;pn.style.display='none';if(st=='pause')st='play'}
-let gameRecorder=null,gameRecordingTimer=0;
+function closeP(){pressReleasePreview();pressArchiveRender++;pan=null;pn.style.display='none';if(st=='pause')st='play'}
+// ===== Career of the war correspondent: assignments, media archive, publication =====
+const PRESS_JOBS=Object.freeze([
+ {id:'squad',kind:'photo',title:'Люди в форме',detail:'Снимите не менее двух живых союзных бойцов в одном кадре. Подходят и бойцы другого игрока в вашем секторе.',reward:180,rep:10},
+ {id:'med',kind:'photo',title:'Медицинская помощь',detail:'Сделайте фотографию на территории медпункта (отмечен на карте M).',reward:220,rep:12},
+ {id:'civil',kind:'photo',title:'Жизнь посёлка',detail:'Сфотографируйте хотя бы одного живого гражданского в зоне «Гражданские» на карте.',reward:250,rep:14},
+ {id:'video',kind:'video',title:'Полевой видеорепортаж',detail:'Запишите не менее 15 секунд активной игры. Пауза и открытые меню не засчитываются.',reward:350,rep:18}
+]);
+const PRESS_ARCHIVE_MAX=40,PRESS_ARCHIVE_BYTES=100*1024*1024;
+let gameRecorder=null,gameRecordingTimer=0,pressRecording=null,pressPhotoBusy=false,pressLastPhoto=-Infinity,pressArchiveUrl=null,pressArchiveRows=[],pressArchiveRender=0,pressDBPromise=null;
+const pressMemory=new Map();
+function pressState(player=P){
+ if(!player||player.spec!=='press')return null;
+ const q=player.press;
+ if(!q||q.version!==1||!q.jobs||typeof q.jobs!=='object')player.press={version:1,edition:1,rep:0,earned:0,published:0,selected:PRESS_JOBS[0].id,jobs:{}};
+ return player.press;
+}
+function pressRank(n){return n>=100?'Редактор':n>=55?'Спецкор':n>=20?'Корреспондент':'Стажёр'}
+function pressJob(id){return PRESS_JOBS.find(j=>j.id===id)}
+function pressStatus(q,id){return q.jobs[id]?.published?'published':q.jobs[id]?.draft?'draft':'open'}
+function pressSelect(id){const q=pressState();if(!q||!pressJob(id)||pressStatus(q,id)!=='open')return;q.selected=id;pressJournal()}
+function pressNext(q){q.selected=PRESS_JOBS.find(j=>pressStatus(q,j.id)==='open')?.id||''}
+function pressFinishDraft(player,edition,jobId,entry){
+ if(P!==player||!jobId)return false;
+ const q=pressState(player);if(!q||q.edition!==edition||pressStatus(q,jobId)!=='open')return false;
+ q.jobs[jobId]={draft:{id:entry.id,kind:entry.kind,at:entry.at,sector:entry.sector}};
+ pressNext(q);note('Материал готов к сдаче: '+pressJob(jobId).title+' · откройте журнал заданий');return true;
+}
+function pressPublish(id){
+ const q=pressState(),job=pressJob(id);
+ if(!q||!job||pressStatus(q,id)!=='draft')return;
+ q.jobs[id].published=true;q.rep+=job.rep;q.earned+=job.reward;q.published++;P.money=(P.money||0)+job.reward;
+ snd('beep');note('Репортаж опубликован: +$'+job.reward+' · +'+job.rep+' репутации');pressNext(q);pressJournal();
+}
+function pressNewEdition(){
+ const q=pressState();if(!q||!PRESS_JOBS.every(j=>pressStatus(q,j.id)==='published'))return;
+ q.edition++;q.jobs={};q.selected=PRESS_JOBS[0].id;note('Редакция открыла новый выпуск');pressJournal();
+}
+function pressKey(k){return String(KB[k]||'').replace('Key','')}
+function pressJournal(){
+ const q=pressState();if(!q)return;pan='q';
+ const finished=PRESS_JOBS.every(j=>pressStatus(q,j.id)==='published');
+ open(`<h2>Редакция · Военкор</h2><p><b>${pressRank(q.rep)}</b> · Репутация: ${q.rep} · Опубликовано: ${q.published}<br>Заработано: $${q.earned} · Выпуск ${q.edition}</p>
+ <p class="s">${pressKey('photo')} — фото · ${pressKey('rec')} — видео · ${pressKey('archive')} — архив. Выберите задание, снимите материал, затем опубликуйте его.</p>
+ ${PRESS_JOBS.map(j=>{const status=pressStatus(q,j.id),chosen=q.selected===j.id;return `<div style="border-top:1px solid #46543b;padding:10px 0"><b>${j.kind==='photo'?'ФОТО':'ВИДЕО'} · ${j.title}</b><br>${j.detail}<br><span style="color:#e6d36a">+$${j.reward} · +${j.rep} репутации</span><br>${status==='published'?'<span style="color:#8fd475">✓ Опубликовано</span>':status==='draft'?'<span style="color:#9dd4e6">Материал готов</span> <button onclick="pressPublish(\''+j.id+'\')">Опубликовать</button>':chosen?'<span style="color:#9dd4e6">● Выбрано</span>':'<button onclick="pressSelect(\''+j.id+'\')">Выбрать</button>'}</div>`}).join('')}
+ ${finished?'<button onclick="pressNewEdition()">Получить следующий выпуск</button>':''}
+ <br><button onclick="pressArchive()">Архив фото и видео</button><button onclick="quests(true)">Общие задания</button><button onclick="closeP()">Закрыть</button><p class="s">Репутация и награды сохраняются вместе с игрой; медиа хранятся на этом устройстве.</p>`);
+}
+function pressVisible(e){
+ if(!e||e.hp<=0||e.st==='d'||e.gone||e.veh)return false;
+ const x=(e.x-cam.x)*cam.z+W/2,y=(e.y-cam.y)*cam.z+H/2;if(x<24||x>W-24||y<24||y>H-24)return false;
+ const b=inbld(e);return !b||b===inbld(P);
+}
+function pressAt(zoneId){const p=POI[zoneId];return Math.hypot(P.x/T-p[0],P.y/T-p[1])<=p[2]}
+function pressMatch(job){
+ if(!job||job.kind!=='photo'||P.veh?.k==='fpv')return false;
+ if(job.id==='squad'){const visible= A.filter(e=>e.t==='a'&&pressVisible(e)).length+(window.MWFNet?.visibleAllies?.(pressVisible)||0);return visible>=2}
+ if(job.id==='med')return pressAt('med');
+ if(job.id==='civil')return pressAt('vill')&&A.some(e=>e.t==='c'&&pressVisible(e));
+ return false;
+}
+function pressOwner(){return (window.MWF?.user?.()||'offline').toLowerCase()}
+function pressEntry(blob,kind,job,seconds=0,context={}){
+ const at=new Date().toISOString(),id=typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():at.replace(/[^0-9]/g,'')+'-'+Math.random().toString(36).slice(2);
+ return {id,owner:context.owner||pressOwner(),kind,at,title:job?.title||(kind==='photo'?'Свободный снимок':'Свободная запись'),mission:job?.id||'',sector:context.sector||`${SX}, ${SY}`,zone:context.zone||PN[zone(P.x/T|0,P.y/T|0)],duration:Math.floor(seconds),bytes:blob.size,blob};
+}
+function pressDB(){
+ if(!window.indexedDB)return Promise.resolve(null);if(pressDBPromise)return pressDBPromise;
+ pressDBPromise=new Promise(resolve=>{let done=false;const req=indexedDB.open('mwf-press-media-v1',1);const finish=v=>{if(!done){done=true;resolve(v)}else if(v)v.close()};
+  req.onupgradeneeded=()=>{const store=req.result.createObjectStore('media',{keyPath:'id'});store.createIndex('owner','owner')};
+  req.onsuccess=()=>finish(req.result);req.onerror=()=>finish(null);req.onblocked=()=>finish(null);
+ }).catch(()=>null);return pressDBPromise;
+}
+function pressFits(rows,entry){return rows.length<PRESS_ARCHIVE_MAX&&rows.reduce((total,r)=>total+(r.bytes||0),0)+entry.bytes<=PRESS_ARCHIVE_BYTES}
+async function pressStore(entry){
+ const db=await pressDB();
+ if(db)try{const stored=await new Promise((resolve,reject)=>{let ok=false;const tx=db.transaction('media','readwrite'),store=tx.objectStore('media'),list=store.index('owner').getAll(entry.owner);list.onsuccess=()=>{if(pressFits(list.result,entry)){store.put(entry);ok=true}};tx.oncomplete=()=>resolve(ok);tx.onerror=tx.onabort=()=>reject(tx.error||Error('archive'))});return stored?'disk':'full'}catch{}
+ const entries=[...pressMemory.values()].filter(v=>v.owner===entry.owner);
+ if(!pressFits(entries,entry))return 'full';pressMemory.set(entry.id,entry);return 'memory';
+}
+async function pressList(){
+ const owner=pressOwner(),db=await pressDB();let rows=[];
+ if(db)try{rows=await new Promise((resolve,reject)=>{const q=db.transaction('media').objectStore('media').index('owner').getAll(owner);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}catch{}
+ const all=new Map(rows.map(v=>[v.id,v]));for(const v of pressMemory.values())if(v.owner===owner)all.set(v.id,v);
+ return [...all.values()].sort((a,b)=>b.at.localeCompare(a.at));
+}
+async function pressRemove(entry){
+ if(!entry||entry.owner!==pressOwner())return false;pressMemory.delete(entry.id);const db=await pressDB();
+ if(db)try{await new Promise((resolve,reject)=>{const tx=db.transaction('media','readwrite');tx.objectStore('media').delete(entry.id);tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(tx.error)})}catch{return false}
+ return true;
+}
+function pressDownload(entry){
+ const url=URL.createObjectURL(entry.blob),a=document.createElement('a');a.href=url;
+ a.download='mwf-report-'+entry.at.replace(/[^0-9T]/g,'-')+(entry.kind==='photo'?'.jpg':entry.blob.type.includes('mp4')?'.mp4':'.webm');
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+async function pressKeep(entry,autoDownload){
+ const result=await pressStore(entry);
+ if(autoDownload||result==='full')try{pressDownload(entry)}catch{}
+ if(result==='full')note('Архив заполнен: файл скачан. Удалите старые записи, чтобы сохранить новые.');
+ else if(result==='memory')note('Медиа в архиве до закрытия страницы (хранилище браузера недоступно). Скачайте файл.');
+ else note(entry.kind==='photo'?'Фотография сохранена в архиве':'Видео сохранено в архиве и скачано');
+ return result!=='full';
+}
+function pressReleasePreview(){if(pressArchiveUrl){URL.revokeObjectURL(pressArchiveUrl);pressArchiveUrl=null}}
+const pressEscape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+async function pressArchive(){
+ if(!pressState())return;pan='pressarchive';pressReleasePreview();const ticket=++pressArchiveRender;
+ open('<h2>Архив репортажей</h2><p>Загрузка…</p><button onclick="closeP()">Закрыть</button>');
+ const rows=await pressList();if(pan!=='pressarchive'||ticket!==pressArchiveRender)return;pressArchiveRows=rows;
+ open(`<h2>Архив репортажей</h2><p class="s">Личные файлы на этом устройстве: ${rows.length}/${PRESS_ARCHIVE_MAX} · ${(rows.reduce((n,v)=>n+v.bytes,0)/1048576).toFixed(1)}/100 МБ</p>
+ ${rows.length?rows.map((v,i)=>`<div style="border-top:1px solid #46543b;padding:10px 0"><b>${v.kind==='photo'?'ФОТО':'ВИДЕО'} · ${pressEscape(v.title)}</b><br><span class="s">${pressEscape(new Date(v.at).toLocaleString())} · ${pressEscape(v.zone)} · сектор ${pressEscape(v.sector)}${v.kind==='video'?' · '+v.duration+' с':''}</span><br><button onclick="pressPreview(${i})">Просмотр</button><button onclick="pressArchiveDownload(${i})">Скачать</button><button onclick="pressArchiveDelete(${i})">Удалить</button></div>`).join(''):'<p>Архив пока пуст. Сделайте фото или запишите видео.</p>'}
+ <button onclick="pressJournal()">Редакция</button><button onclick="closeP()">Закрыть</button>`);
+}
+function pressArchiveDownload(i){const entry=pressArchiveRows[i];if(entry&&entry.owner===pressOwner())pressDownload(entry)}
+async function pressArchiveDelete(i){const entry=pressArchiveRows[i];if(!entry||!confirm('Удалить этот файл из архива?'))return;if(!await pressRemove(entry))note('Не удалось удалить файл');if(pan==='pressarchive')pressArchive()}
+function pressPreview(i){
+ const entry=pressArchiveRows[i];if(!entry||entry.owner!==pressOwner())return;
+ pressReleasePreview();pressArchiveUrl=URL.createObjectURL(entry.blob);pan='pressarchive';
+ open(`<h2>${pressEscape(entry.title)}</h2>${entry.kind==='photo'?'<img id="press-media" style="max-width:100%;max-height:60vh;display:block" alt="Фотография из игры">':'<video id="press-media" controls playsinline style="max-width:100%;max-height:60vh;display:block"></video>'}<br><button onclick="pressArchiveDownload(${i})">Скачать</button><button onclick="pressArchive()">Назад к архиву</button><button onclick="closeP()">Закрыть</button>`);
+ $('press-media').src=pressArchiveUrl;
+}
+async function pressCapturePhoto(){
+ const q=pressState();if(!q||P.dead||st!=='play'||pan)return;
+ if(pressPhotoBusy||Date.now()-pressLastPhoto<1000)return;pressLastPhoto=Date.now();pressPhotoBusy=true;
+ const player=P,edition=q.edition,chosen=pressJob(q.selected),job=chosen&&pressStatus(q,chosen.id)==='open'&&pressMatch(chosen)?chosen:null;
+ const context={owner:pressOwner(),sector:`${SX}, ${SY}`,zone:PN[zone(P.x/T|0,P.y/T|0)]};
+ try{const canvas=document.createElement('canvas'),scale=Math.min(1,1280/cv.width);canvas.width=Math.max(1,Math.round(cv.width*scale));canvas.height=Math.max(1,Math.round(cv.height*scale));canvas.getContext('2d').drawImage(cv,0,0,canvas.width,canvas.height);
+ const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('photo')),'image/jpeg',.83));
+ const entry=pressEntry(blob,'photo',job,0,context);snd('beep');
+ if(await pressKeep(entry,false)){if(!pressFinishDraft(player,edition,job?.id,entry)&&chosen?.kind==='photo'&&!job)note('Свободное фото: условия выбранного задания не выполнены')}
+ }catch{note('Не удалось сохранить фотографию')}finally{pressPhotoBusy=false}
+}
+function pressTick(dt){if(pressRecording&&gameRecorder?.state==='recording'&&pressRecording.player===P)pressRecording.seconds+=dt}
+function pressStopRecording(){if(gameRecorder?.state==='recording')gameRecorder.stop()}
 function toggleGameRecording(){
- if(gameRecorder&&gameRecorder.state==='recording'){gameRecorder.stop();return}
- if(!P||P.spec!=='press')return note('Запись доступна специальности «Военкор»');
+ if(gameRecorder){if(gameRecorder.state==='recording')gameRecorder.stop();return}
+ const q=pressState();if(!q||P.dead)return note('Запись доступна специальности «Военкор»');
  if(!cv.captureStream||!window.MediaRecorder)return note('Этот браузер не поддерживает запись игрового полотна');
- let stream;try{stream=cv.captureStream(30);const options=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));const rec=new MediaRecorder(stream,options?{mimeType:options}:undefined);const parts=[];gameRecorder=rec;
+ let stream;try{
+ const player=P,job=pressJob(q.selected),cap={player,edition:q.edition,jobId:job?.kind==='video'&&pressStatus(q,job.id)==='open'?job.id:'',seconds:0,owner:pressOwner(),sector:`${SX}, ${SY}`,zone:PN[zone(P.x/T|0,P.y/T|0)]};
+ stream=cv.captureStream(30);const mimeType=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+ const rec=new MediaRecorder(stream,{...(mimeType?{mimeType}:{}),videoBitsPerSecond:1200000}),parts=[];gameRecorder=rec;pressRecording=cap;
+ const finish=()=>{clearTimeout(gameRecordingTimer);stream.getTracks().forEach(t=>t.stop());if(gameRecorder===rec){gameRecorder=null;pressRecording=null}};
  rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
- rec.onstop=()=>{clearTimeout(gameRecordingTimer);stream.getTracks().forEach(t=>t.stop());gameRecorder=null;if(!parts.length)return note('Запись пуста');const blob=new Blob(parts,{type:rec.mimeType||'video/webm'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='war-reporter-'+new Date().toISOString().replace(/[:.]/g,'-')+'.webm';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);note('Запись игры сохранена локально')};
- rec.onerror=()=>{clearTimeout(gameRecordingTimer);stream.getTracks().forEach(t=>t.stop());gameRecorder=null;note('Не удалось записать игру')};rec.start(1000);gameRecordingTimer=setTimeout(()=>{if(rec.state==='recording')rec.stop()},180000);note('Запись включена (до 3 мин). I — остановить и скачать видео. Записывается только игра.');
- }catch(e){if(stream)stream.getTracks().forEach(t=>t.stop());gameRecorder=null;note('Запись недоступна: '+e.message)}}
-function menu(){st='menu';pan='menu';open(`<h2>MODERN WARFARE: FRONTLINE</h2><p>Тактический sandbox. Выберите специальность:</p>${Object.keys(SPEC).map(k=>`<button onclick="newGame('${k}');closeP()">${SPEC[k].n}<br><small>${SPEC[k].w.map(w=>WPN[w].n).join(', ')}</small></button>`).join('')}<br><br>${localStorage.mwfSave?'<button onclick="load()">Продолжить</button>':''}<button onclick="settings()">Настройки</button><p class="s">WASD — движение, ЛКМ — огонь, ПКМ — прицел, E — взаимодействие, F — подобрать, H — помощь, B — строить, G — граната (T — тип), Tab — инвентарь, M — карта, J — задания, Красная зона на карте — вражеская точка: встаньте в круг, зачистите охрану и удерживайте. Мир — один большой сектор. В карте (M) ЛКМ или колёсико мыши ставит метку с расстоянием, ПКМ убирает. V — панель приказов отряду, X — отряд в точку у курсора, Z — разделить отряд, K — артудар ($300). В здания можно входить (дверь — с южной стороны). Военкор: I — запись игрового экрана. B, 0 — выбор дрона. B, L — станция защиты от FPV.</p>`)}
+ rec.onstop=async()=>{finish();try{if(!parts.length)return note('Запись пуста');const blob=new Blob(parts,{type:rec.mimeType||'video/webm'}),qualified=cap.jobId&&cap.seconds>=15,entry=pressEntry(blob,'video',qualified?pressJob(cap.jobId):null,cap.seconds,cap);if(await pressKeep(entry,true)){if(qualified)pressFinishDraft(player,cap.edition,cap.jobId,entry);else if(cap.jobId)note('Видео записано, но нужно 15 секунд активной игры для задания')}}catch{note('Не удалось сохранить запись')}};
+ rec.onerror=()=>{finish();note('Не удалось записать игру')};rec.start(1000);gameRecordingTimer=setTimeout(()=>{if(rec.state==='recording')rec.stop()},180000);
+ note('Запись включена (до 3 мин). '+pressKey('rec')+' — остановить и скачать видео. Записывается только игра.');
+ }catch(e){if(stream)stream.getTracks().forEach(t=>t.stop());gameRecorder=null;pressRecording=null;note('Запись недоступна')}
+}
+function pressHud(){
+ if(P.spec!=='press')return;const q=pressState(),job=pressJob(q.selected),rec=gameRecorder?.state==='recording',line=rec?'● REC '+Math.floor(pressRecording?.seconds||0)+' с · '+pressKey('rec')+' — стоп':job?'Редакция: '+job.title:'Материалы готовы · '+pressKey('quests')+' — публикация';
+ g.save();g.font='12px Consolas';g.fillStyle='rgba(15,22,16,.8)';g.fillRect(12,Math.max(110,H-155),Math.max(g.measureText(line).width,250)+12,42);g.fillStyle=rec?'#ef7777':'#9dd4e6';g.fillText(line,18,Math.max(110,H-155)+15);g.fillStyle='#d3d9bd';g.fillText(pressKey('photo')+' фото · '+pressKey('rec')+' видео · '+pressKey('archive')+' архив · '+pressKey('quests')+' задания',18,Math.max(110,H-155)+31);g.restore();
+}
+
+function menu(){st='menu';pan='menu';open(`<h2>MODERN WARFARE: FRONTLINE</h2><p>Тактический sandbox. Выберите специальность:</p>${Object.keys(SPEC).map(k=>`<button onclick="newGame('${k}');closeP()">${SPEC[k].n}<br><small>${SPEC[k].w.map(w=>WPN[w].n).join(', ')}</small></button>`).join('')}<br><br>${localStorage.mwfSave?'<button onclick="load()">Продолжить</button>':''}<button onclick="settings()">Настройки</button><p class="s">WASD — движение, ЛКМ — огонь, ПКМ — прицел, E — взаимодействие, F — подобрать, H — помощь, B — строить, G — граната (T — тип), Tab — инвентарь, M — карта, J — задания, Красная зона на карте — вражеская точка: встаньте в круг, зачистите охрану и удерживайте. Мир — один большой сектор. В карте (M) ЛКМ или колёсико мыши ставит метку с расстоянием, ПКМ убирает. V — панель приказов отряду, X — отряд в точку у курсора, Z — разделить отряд, K — артудар ($300). В здания можно входить (дверь — с южной стороны). Военкор: F2 — фото, I — видео, F3 — личный архив, J — редакция и публикация репортажей. B, 0 — выбор дрона. B, L — станция защиты от FPV.</p>`)}
 function settings(back){pan='set';open(`<h2>Настройки</h2>Графика: <select onchange="S.gfx=this.value;S.npc=GF[S.gfx].npc;saveS();settings()">${['low','med','high'].map(k=>`<option value="${k}" ${S.gfx==k?'selected':''}>${{low:'Низкая',med:'Средняя',high:'Высокая'}[k]}</option>`).join('')}</select><br>Лимит FPS: <select onchange="S.fps=+this.value;saveS()">${[30,60,120].map(k=>`<option ${S.fps==k?'selected':''}>${k}</option>`).join('')}</select><br>Частицы: <input type="checkbox" style="width:auto" ${S.part?'checked':''} onchange="S.part=this.checked;saveS()"><br>Дальность прорисовки: <input type="range" style="width:140px" min=".5" max="1.3" step=".1" value="${S.draw}" onchange="S.draw=+this.value;saveS()"><br>Активные NPC: <input type="range" style="width:140px" min="10" max="120" value="${S.npc}" onchange="S.npc=+this.value;saveS()"> <br><b>Клавиши (нажмите кнопку, затем клавишу):</b><br>${Object.keys(KB).map(k=>`<button onclick="rebind='${k}';this.textContent='...'">${KN[k]}: ${KB[k].replace('Key','')}</button>`).join('')}<br><br><button onclick="${st=='menu'?'menu()':'pauseM()'}">Назад</button>`)}
-function pauseM(){st='pause';pan='pause';open(`<h2>Пауза</h2><button onclick="closeP()">Продолжить</button><button onclick="save()">Сохранить</button>${P&&P.spec=='press'?'<button onclick="toggleGameRecording()">'+(gameRecorder&&gameRecorder.state==='recording'?'Остановить запись':'Записать игру')+'</button>':''}<button onclick="load()">Загрузить</button><button onclick="settings()">Настройки</button><button onclick="location.reload()">В главное меню</button>`)}
+function pauseM(){st='pause';pan='pause';open(`<h2>Пауза</h2><button onclick="closeP()">Продолжить</button><button onclick="save()">Сохранить</button>${P&&P.spec=='press'?'<button onclick="toggleGameRecording()">'+(gameRecorder&&gameRecorder.state==='recording'?'Остановить запись':'Записать игру')+'</button><button onclick="pressJournal()">Редакция</button><button onclick="pressArchive()">Архив</button>':''}<button onclick="load()">Загрузить</button><button onclick="settings()">Настройки</button><button onclick="location.reload()">В главное меню</button>`)}
 function inv(){pan='inv';open(`<h2>Инвентарь</h2>${P.w.map((w,i)=>`<div>${i==P.cur?'▶':''} ${WPN[w].n}: ${P.mag[w]}/${P.res[w]} <button onclick="P.cur=${i};inv()">Взять</button></div>`).join('')}<p>Гранаты: осколочные ${P.gr.frag}, дымовые ${P.gr.smoke}, светошумовые ${P.gr.flash} (выбрано: ${P.gt}, T — смена)<br>Аптечки: ${P.med}<br>Стройматериалы: ${Math.round(P.mat)}<br>Вода: ${P.water}</p>`)}
-function quests(){pan='q';open(`<h2>Журнал заданий</h2>${QL.map(q=>`<p><b>${q.n}</b> ${q.got}/${q.need}${q.done?' ✔':''}<br>${q.d}<br><span class="s">Награда: ${Object.keys(q.rw).map(k=>({mat:'материалы',med:'аптечки',ammo:'патроны'})[k]).join(', ')}. Провал/гибель мирных снижает репутацию.</span></p>`).join('')}<p>Репутация: ${rep}. Эвакуировано: ${cnt.evac}, спасено раненых: ${cnt.resc}, убито врагов: ${cnt.kill}. Блокпост: ${ctrl.chk?'ваш':'у противника'}.</p>`)}
+function quests(general=false){if(P?.spec==='press'&&!general)return pressJournal();pan='q';open(`<h2>Журнал заданий</h2>${QL.map(q=>`<p><b>${q.n}</b> ${q.got}/${q.need}${q.done?' ✔':''}<br>${q.d}<br><span class="s">Награда: ${Object.keys(q.rw).map(k=>({mat:'материалы',med:'аптечки',ammo:'патроны'})[k]).join(', ')}. Провал/гибель мирных снижает репутацию.</span></p>`).join('')}<p>Репутация: ${rep}. Эвакуировано: ${cnt.evac}, спасено раненых: ${cnt.resc}, убито врагов: ${cnt.kill}. Блокпост: ${ctrl.chk?'ваш':'у противника'}.</p>${P.spec==='press'?'<button onclick="pressJournal()">Редакция</button>':''}`)}
 function mapP(){pan='map';const k2=2,tc=document.createElement('canvas');tc.width=tc.height=WT*k2;const x=tc.getContext('2d');for(let i=0;i<WT;i++)for(let j=0;j<WT;j++){x.fillStyle=TC[tile(i,j)];x.fillRect(i*k2,j*k2,k2,k2)}
  MAPC=tc;const sz=Math.floor(Math.min(innerHeight*.8,innerWidth*.92));
- open('<div class="s" style="margin-bottom:4px">Карта · ЛКМ / колёсико — поставить метку · ПКМ — убрать · M — закрыть</div><canvas id="mc" width="'+WT*k2+'" height="'+WT*k2+'" style="width:'+sz+'px;height:'+sz+'px;display:block;cursor:crosshair;image-rendering:pixelated" onmousedown="mapClick(event)"></canvas>');
+ open('<div class="s" style="margin-bottom:4px">Карта · ЛКМ / колёсико — поставить метку · ПКМ — убрать · M — закрыть</div><div id="map-meta" class="s" style="margin-bottom:4px"></div><canvas id="mc" width="'+WT*k2+'" height="'+WT*k2+'" style="width:'+sz+'px;height:'+sz+'px;display:block;cursor:crosshair;image-rendering:pixelated" onmousedown="mapClick(event)"></canvas>');
  pn.style.maxWidth='none';drawMapView()}
-function drawMapView(){const c=$('mc');if(!c||!MAPC)return;const x=c.getContext('2d'),k=2/T;x.drawImage(MAPC,0,0);x.textAlign='center';x.textBaseline='middle';
+function drawMapView(){const c=$('mc');if(!c||!MAPC)return;const meta=$('map-meta');if(meta)meta.textContent='Сектор ['+SX+', '+SY+'] · Вы: '+Math.round(P.x/10)+', '+Math.round(P.y/10)+' м'+(window.MWFNet?.otherSectors?.()||'');const x=c.getContext('2d'),k=2/T;x.drawImage(MAPC,0,0);x.textAlign='center';x.textBaseline='middle';
  for(const key in POI){const p=POI[key],cx=p[0]*2,cy=p[1]*2,r=p[2]*2,en=OWN[key]=='e',col=en?'#ff3b3b':'#9fd33a';
   x.lineWidth=5;x.strokeStyle=col;x.beginPath();x.arc(cx,cy,r,0,6.3);x.stroke();const fs=key=='med'?14:Math.round(r*.42);x.font=fs+'px Consolas, sans-serif';x.lineWidth=3;x.strokeStyle='rgba(0,0,0,.7)';x.strokeText(PN[key],cx,cy);x.fillStyle=col;x.fillText(PN[key],cx,cy)}
  for(const e of A)if(e.t=='a'&&e.st!='d'&&!e.id){x.fillStyle='#6f6';x.fillRect(e.x*k-2,e.y*k-2,4,4)}
@@ -620,23 +767,24 @@ function sqc(u,m){const a=A.find(z=>z.uid==u);a.mode=m;a.via=0;a.hx=a.x;a.hy=a.y
 function talk(a){pan='talk';const log=a.log=a.log||[],r=()=>`<div class="lg" id="lg">${log.map(l=>`<div>${l}</div>`).join('')}</div>`;
  open(`<h2>${a.call} (${a.name}) — ${SPEC[a.k].n}</h2>hp ${Math.round(a.hp)} · дух ${Math.round(a.mood)} · характер: ${a.trait} · отношение ${Math.round(a.rel+rep/2)}${r()}<input id="ti" placeholder="Напишите что-нибудь…" onkeydown="if(event.key=='Enter')ask(${a.uid})"><button onclick="ask(${a.uid})">Сказать</button><br>${['Что здесь происходит?','Есть раненые?','Пойдёшь со мной?','Оставайся здесь','Где противник?'].map(t=>`<button onclick="$('ti').value='${t}';ask(${a.uid})">${t}</button>`).join('')}<br><button onclick="closeP()">Закрыть</button>`);if(!log.length)log.push(`<span class="s">${a.call}:</span> ${replyTo(a,'привет')}`),talk(a);else $('ti').focus()}
 function ask(u){const a=A.find(z=>z.uid==u),t=$('ti').value.trim();if(!t)return;a.log.push(`Вы: ${t}`);a.log.push(`<span class="s">${a.call}:</span> ${replyTo(a,t)}`);talk(a);$('lg').scrollTop=1e5}
-function save(){const d={P:{...P,carry:null,veh:null},A:A.filter(a=>a.t=='a'&&!a.id).map(a=>({uid:a.uid,x:a.x,y:a.y,hp:a.hp,mode:a.mode,hx:a.hx,hy:a.hy,st:a.st=='c'?(a.pst||'w'):a.st,mood:a.mood,k:a.k,w:a.w,mag:a.mag,ammo:a.ammo,call:a.call,col:a.col,team:a.team,radio:a.radio||0,pmc:a.pmc||0,bl:a.bl||0})),V:V.map(v=>({...v,pass:[],dr:null,drvA:null,bv:null})),dug:[...dug],sd:[...spawnDead],bhp:[...bhp],built,rep,clock,cnt,ctrl,QL,TU,MN,PITS,GRV,wv,OWN,SEC,SX,SY};localStorage.mwfSave=JSON.stringify(d);note('Игра сохранена');if(pan=='pause')closeP()}
-function load(){try{const d=JSON.parse(localStorage.mwfSave);newGame(d.P.spec);Object.assign(P,d.P);P.carry=null;P.veh=null;const defaults=A.filter(a=>a.t=='a'&&!a.id);A=[];(d.A||[]).forEach((sv,i)=>{const fallback=defaults[i]||{},k=SPEC[sv.k]?sv.k:(fallback.k||'assault'),sp=SPEC[k],w=WPN[sv.w]?sv.w:sp.w[0];const a=mkA('a',sv.x,sv.y,'',{...fallback,...sv,t:'a',id:'',k,w,mag:sv.mag??WPN[w].mag,col:sv.col||sp.c,veh:null});if(Number.isFinite(a.uid))gid=Math.max(gid,a.uid+1)});V=d.V||[];P.stock={tur:0,mine:0,fpv:0,fpvn:0,fpvr:0,jam:0,...P.stock};dug.clear();d.dug.forEach(k=>dug.add(k));spawnDead.clear();d.sd.forEach(k=>spawnDead.add(k));bhp.clear();d.bhp.forEach(([k,v])=>bhp.set(k,v));rep=d.rep;TU=d.TU||[];MN=d.MN||[];PITS=d.PITS||[];GRV=d.GRV||[];wv=d.wv||{t:60,n:0};SX=d.SX||0;SY=d.SY||0;SEC=d.SEC||0;resetOwn();Object.assign(OWN,d.OWN||{});clock=d.clock;cnt=d.cnt;ctrl=d.ctrl;QL=d.QL;chunks.clear();
- for(const b of d.built)if(b[0]!='d'){chunk(Math.floor(b[1]/CS),Math.floor(b[2]/CS)).o.push({t:b[0],x:b[1],y:b[2],w:b[3],h:b[4],hp:b[5],mhp:b[0]=='s'?120:Math.max(b[3],b[4])>60?500:220})}built.length=0;d.built.forEach(b=>built.push(b));cam.x=P.x;cam.y=P.y;closeP();st='play';note('Игра загружена')}catch(e){alert('Нет сохранения')}}
+function save(){const d={worldLayout:2,P:{...P,carry:null,veh:null},A:A.filter(a=>a.t=='a'&&!a.id).map(a=>({uid:a.uid,x:a.x,y:a.y,hp:a.hp,mode:a.mode,hx:a.hx,hy:a.hy,st:a.st=='c'?(a.pst||'w'):a.st,mood:a.mood,k:a.k,w:a.w,mag:a.mag,ammo:a.ammo,call:a.call,col:a.col,team:a.team,radio:a.radio||0,pmc:a.pmc||0,bl:a.bl||0})),V:V.map(v=>({...v,pass:[],dr:null,drvA:null,bv:null})),dug:[...dug],sd:[...spawnDead],bhp:[...bhp],built,rep,clock,cnt,ctrl,QL,TU,MN,PITS,GRV,wv,OWN,SEC,SX,SY};localStorage.mwfSave=JSON.stringify(d);note('Игра сохранена');if(pan=='pause')closeP()}
+function freeSavedPosition(e){if(!blocked(e.x,e.y,9))return;const x0=e.x,y0=e.y;for(let radius=12;radius<=240;radius+=12)for(let i=0;i<16;i++){const a=i*Math.PI/8,x=x0+Math.cos(a)*radius,y=y0+Math.sin(a)*radius;if(x>80&&x<WP_-80&&y>80&&y<WP_-80&&!blocked(x,y,9)){e.x=x;e.y=y;if(e.hx!==undefined){e.hx=x;e.hy=y}return}}}
+function load(){try{const d=JSON.parse(localStorage.mwfSave);newGame(d.P.spec);Object.assign(P,d.P);P.carry=null;P.veh=null;const defaults=A.filter(a=>a.t=='a'&&!a.id);A=[];(d.A||[]).forEach((sv,i)=>{const fallback=defaults[i]||{},k=SPEC[sv.k]?sv.k:(fallback.k||'assault'),sp=SPEC[k],w=WPN[sv.w]?sv.w:sp.w[0];const a=mkA('a',sv.x,sv.y,'',{...fallback,...sv,t:'a',id:'',k,w,mag:sv.mag??WPN[w].mag,col:sv.col||sp.c,veh:null});if(Number.isFinite(a.uid))gid=Math.max(gid,a.uid+1)});V=d.V||[];P.stock={tur:0,mine:0,fpv:0,fpvn:0,fpvr:0,jam:0,...P.stock};dug.clear();d.dug.forEach(k=>dug.add(k));spawnDead.clear();d.sd.forEach(k=>spawnDead.add(k));bhp.clear();d.bhp.forEach(([k,v])=>bhp.set(k,v));rep=d.rep;TU=d.TU||[];MN=d.MN||[];PITS=d.PITS||[];GRV=d.GRV||[];wv=d.wv||{t:60,n:0};SX=d.SX||0;SY=d.SY||0;SEC=sectorSeed(SX,SY);resetOwn();Object.assign(OWN,d.OWN||{});clock=d.clock;cnt=d.cnt;ctrl=d.ctrl;QL=d.QL;chunks.clear();
+ for(const b of d.built)if(b[0]!='d'){chunk(Math.floor(b[1]/CS),Math.floor(b[2]/CS)).o.push({t:b[0],x:b[1],y:b[2],w:b[3],h:b[4],hp:b[5],mhp:b[0]=='s'?120:Math.max(b[3],b[4])>60?500:220})}built.length=0;d.built.forEach(b=>built.push(b));if(d.worldLayout!==2){freeSavedPosition(P);for(const a of A.filter(a=>a.t==='a'&&!a.id))freeSavedPosition(a)}cam.x=P.x;cam.y=P.y;closeP();st='play';note('Игра загружена')}catch(e){alert('Нет сохранения')}}
 // ================= ВВОД И ЦИКЛ =================
 onkeydown=e=>{const tn=e.target.tagName;if(tn=='INPUT'||tn=='SELECT'){if(e.code=='Escape')closeP();return}
- if(rebind){KB[rebind]=e.code;rebind=null;saveS();settings();e.preventDefault();return}initA();keys[e.code]=1;if(e.code=='Tab'||e.code.startsWith('Control'))e.preventDefault();if(st!='play'&&st!='pause')return;
+ if(rebind){KB[rebind]=e.code;rebind=null;saveS();settings();e.preventDefault();return}initA();keys[e.code]=1;if(e.code=='Tab'||e.code.startsWith('Control')||(P?.spec==='press'&&[KB.photo,KB.archive].includes(e.code)))e.preventDefault();if(st!='play'&&st!='pause')return;
  const c=e.code,tgl=(k,f)=>{if(pan==k)closeP();else if(!pan){f()}};
  if(c==KB.pause){if(pan&&pan!='pause')closeP();else if(st=='pause')closeP();else pauseM();return}if(st=='pause')return;
- if(c==KB.inv)tgl('inv',inv);else if(c==KB.map)tgl('map',mapP);else if(c==KB.quests)tgl('q',quests);else if(c==KB.squad)tgl('sq',squad);if(pan)return;
+ if(c==KB.inv)tgl('inv',inv);else if(c==KB.map)tgl('map',mapP);else if(c==KB.quests)tgl('q',quests);else if(c==KB.squad)tgl('sq',squad);else if(c==KB.archive&&P.spec==='press'&&!e.repeat)tgl('pressarchive',pressArchive);if(pan)return;
  if(c==KB.reload){if(bm)rotB();else reload()}else if(c==KB.use)interact();else if(c==KB.pick)pickup();else if(c==KB.gren)throwG();else if(c==KB.swap){P.cur=(P.cur+1)%P.w.length;P.rl=0}else if(c==KB.heal)heal();else if(c==KB.arty)arty();else if(c==KB.move)sqo('move');else if(c==KB.split)sqo('split');else if(c==KB.build){bm=!bm;note(bm?'Строительство: 1–9/0 — выбор, L — защита FPV, R/колесо — разворот, ЛКМ — применить':'Строительство выключено')}
- else if(c=='KeyT'){const l=['frag','smoke','flash'];P.gt=l[(l.indexOf(P.gt)+1)%3];note('Граната: '+P.gt)}else if(bm&&c>='Digit1'&&c<='Digit9')tool=+c.slice(5)-1;else if(bm&&c=='Digit0'){if(tool==9)dtype=(dtype+1)%3;tool=9;note(droneLabel(dtype)+' (0 — сменить тип, ЛКМ — запуск в свободной точке)')}else if(bm&&c==KB.jam){tool=10;note('Станция защиты FPV — ЛКМ установить')}else if(c==KB.rec){if(!e.repeat)toggleGameRecording()}else if(c==KB.air)airStrike();else if(c==KB.rad)callReinf();else if(c==KB.nv)toggleNV();else if(c==KB.link)linkDrone();else if(bm&&c==KB.fill)fillPit()}
+ else if(c=='KeyT'){const l=['frag','smoke','flash'];P.gt=l[(l.indexOf(P.gt)+1)%3];note('Граната: '+P.gt)}else if(bm&&c>='Digit1'&&c<='Digit9')tool=+c.slice(5)-1;else if(bm&&c=='Digit0'){if(tool==9)dtype=(dtype+1)%3;tool=9;note(droneLabel(dtype)+' (0 — сменить тип, ЛКМ — запуск в свободной точке)')}else if(bm&&c==KB.jam){tool=10;note('Станция защиты FPV — ЛКМ установить')}else if(c==KB.photo){if(!e.repeat&&P.spec==='press')pressCapturePhoto()}else if(c==KB.rec){if(!e.repeat)toggleGameRecording()}else if(c==KB.air)airStrike();else if(c==KB.rad)callReinf();else if(c==KB.nv)toggleNV();else if(c==KB.link)linkDrone();else if(bm&&c==KB.fill)fillPit()}
 onkeyup=e=>keys[e.code]=0;onmousemove=e=>{ms.x=e.clientX;ms.y=e.clientY};
 cv.onmousedown=e=>{initA();if(SQ.pend&&st=='play'&&!pan&&e.button==0){const p=SQ.pend;SQ.pend=0;sqo(p.c,p.team,wm());return}if(e.button==0){md.l=1;md.f=1;if(bm&&st=='play'&&!pan)build()}else md.r=1};onmouseup=e=>{if(e.button==0)md.l=0;else md.r=0};oncontextmenu=e=>e.preventDefault();
 cv.onwheel=e=>{if(bm&&st=='play'&&!pan){rotB();return}cam.z=cl(cam.z*(e.deltaY<0?1.1:.9),.7,1.6)};
-let last=0,fpsT=0,fc=0,ft=0;
+let last=0,fpsT=0,fc=0,ft=0,mapRefresh=0;
 function loop(t){requestAnimationFrame(loop);const dt0=(t-last)/1000;if(dt0<1/S.fps-.002)return;last=t;const dt=Math.min(.05,dt0);fc++;ft+=dt0;if(ft>1){fpsT=fc;fc=0;ft=0}
- if(st=='play'&&!pan)update(dt);else buzzOff();if(P&&(st=='play'||st=='pause'||st=='dead'))render(dt);else{g.fillStyle='#10130c';g.fillRect(0,0,W,H);g.fillStyle='#2a3320';g.font='bold 54px Consolas';g.fillText('MODERN WARFARE: FRONTLINE',W/2-430,H/2-250)}}
+ if(P)tickWorld(dt,st=='play'&&!pan);if(st=='play'&&!pan)update(dt);else buzzOff();if(pan==='map'&&t-mapRefresh>=100){mapRefresh=t;drawMapView()}if(P&&(st=='play'||st=='pause'||st=='dead'))render(dt);else{g.fillStyle='#10130c';g.fillRect(0,0,W,H);g.fillStyle='#2a3320';g.font='bold 54px Consolas';g.fillText('MODERN WARFARE: FRONTLINE',W/2-430,H/2-250)}}
 menu();requestAnimationFrame(loop);
 </script>
 <script src="/js/online.js"></script>

@@ -33,6 +33,13 @@ export function sanitizeSnapshot(m) {
     }
     return {t:'s',v:2,active:1,sx:integer(m.sx,-10000,10000),sy:integer(m.sy,-10000,10000),...p,squad,vehicles};
 }
+const DAY_MS=720000, WEATHER_MS=120000;
+const weatherFor=slot=>['clear','rain','clear','fog','clear','snow','clear','dust'][((slot%8)+8)%8];
+export function worldAt(ts) {
+    const slot=Math.floor(ts/WEATHER_MS);
+    return {ts,clock:((ts%DAY_MS+DAY_MS)%DAY_MS)/30000,wx:weatherFor(slot),
+        nextWeatherAt:(slot+1)*WEATHER_MS,nextWx:weatherFor(slot+1)};
+}
 export function createPresenceHub({verify,clock=Date.now}) {
     const rooms=new Map();let nextId=1;
     const send=(sock,msg)=>{try{if(sock.readyState===1 && (sock.bufferedAmount||0)<262144)sock.send(JSON.stringify(msg))}catch{}}
@@ -48,14 +55,14 @@ export function createPresenceHub({verify,clock=Date.now}) {
             room=rooms.get(code);if(!room){room=new Map();rooms.set(code,room)}
             if(room.size>=MAX_MEMBERS){sock.close(4429,'room full');return}
             const used=new Set([...room.values()].map(p=>p.color));let color=0;while(used.has(color))color++;
-            me={sock,id:nextId++,name:short(user.name,36),color,last:0,seq:0,snapshot:null};room.set(me.id,me);clearTimeout(timeout);
-            send(sock,{t:'hello',id:me.id,room:code,players:room.size,color:me.color,v:2});
+            me={sock,id:nextId++,name:short(user.name,36),color,last:0,lastTime:-Infinity,seq:0,snapshot:null};room.set(me.id,me);clearTimeout(timeout);
+            send(sock,{t:'hello',id:me.id,room:code,players:room.size,color:me.color,v:2,world:worldAt(clock())});
             for(const p of room.values())if(p!==me&&p.snapshot)send(sock,p.snapshot);
         };
         sock.on('message',raw=>{
             if(raw.length>16384)return;let m;try{m=JSON.parse(raw.toString())}catch{return}
             if(!me){if(m&&m.t==='auth')void authenticate(m.token);return}
-            const now=clock();if(me.last&&now-me.last<65)return;
+            const now=clock();if(m?.t==='time'){if(now-me.lastTime>=1000){me.lastTime=now;send(sock,{t:'world',nonce:integer(m.nonce,0,2147483647),...worldAt(now)})}return}if(me.last&&now-me.last<65)return;
             const data=sanitizeSnapshot(m);if(!data)return;me.last=now;
             me.snapshot={...data,id:me.id,n:me.name,color:me.color,seq:++me.seq,ts:now};
             broadcast(room,me.snapshot,me.id);

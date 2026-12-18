@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPresenceHub, sanitizeSnapshot } from '../src/presence.js';
+import { createPresenceHub, sanitizeSnapshot, worldAt } from '../src/presence.js';
 
 class Socket extends EventEmitter {
   readyState=1; sent=[]; bufferedAmount=0;
@@ -38,4 +38,14 @@ test('invalid authentication and malformed snapshots',async()=>{
   assert.equal(sanitizeSnapshot(snap({x:'x'})),null);
   const s=sanitizeSnapshot(snap({x:99999,y:-999,squad:Array.from({length:100},(_,uid)=>({uid,x:20,y:30})),vehicles:[{k:'bad',x:1,y:2}]}));
   assert.equal(s.x,12288);assert.equal(s.y,0);assert.equal(s.squad.length,24);assert.equal(s.vehicles.length,0);
+});
+
+test('authoritative world time shared across clients and independent of local game',async()=>{
+ let now=123456789; const hub=createPresenceHub({verify:async token=>({id:token,name:token}),clock:()=>now});
+ const a=new Socket(),b=new Socket();hub.attach(a,'main','a');hub.attach(b,'main','b');await flush();
+ assert.deepEqual(a.last('hello').world,b.last('hello').world);assert.deepEqual(a.last('hello').world,worldAt(now));
+ now+=30000;a.receive({t:'time',nonce:7});b.receive({t:'time',nonce:8});
+ assert.equal(a.last('world').nonce,7);assert.equal(b.last('world').nonce,8);assert.equal(a.last('world').clock,b.last('world').clock);assert.equal(a.last('world').wx,b.last('world').wx);
+ assert.equal(worldAt(720000).clock,0);assert.equal(worldAt(119999).nextWeatherAt,120000);assert.equal(worldAt(119999).nextWx,worldAt(120000).wx);
+ a.close();b.close();
 });
