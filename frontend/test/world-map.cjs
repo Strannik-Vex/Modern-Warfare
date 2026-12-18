@@ -17,18 +17,3 @@ a("newGame('scout');SX=2;SY=-1;SEC=sectorSeed(SX,SY);chunks.clear();");
 b("newGame('medic');SX=2;SY=-1;SEC=sectorSeed(SX,SY);chunks.clear();chunk(9,20);dug.add('192,192');bhp.set('12,12,0',10);chunk(21,12);");
 assert.equal(a(script),b(script));assert.notEqual(a('sectorSeed(13,-7)'),a('sectorSeed(0,0)'));
 console.log('WORLD MAP PASS: identical static geometry across two independently randomized clients, order, terrain modifications and saved damage');
-
-(async()=>{const {worldChunk,worldTiles}=await import('../../backend/src/world.js');
- const online=independent(321);
- const sample=[[12,12],[21,12],[12,21],[4,12],[9,20]];
- const supplied=new Map(sample.map(([x,y])=>[x+','+y,worldChunk(2,-1,x,y)]));
- const runs=worldTiles(2,-1);const terrain=new Uint8Array(384*384);let cursor=0;for(const code of runs){const n=code>>2;terrain.fill(code&3,cursor,cursor+n);cursor+=n}
- assert.equal(cursor,terrain.length);
- online("newGame('medic');SX=2;SY=-1;SEC=sectorSeed(SX,SY);chunks.clear();");
- // Install actual backend-generated geometry into a third VM.
- online("window.MWFNet={getChunk:(sx,sy,x,y)=>serverChunks[x+','+y],getTerrain:()=>serverTerrain}");
- online("globalThis.serverChunks="+JSON.stringify(Object.fromEntries(supplied)));
- online("globalThis.serverTerrain=Uint8Array.from("+JSON.stringify([...terrain])+");refreshTiles()");
- assert.equal(a(script),online(script));
- console.log('SERVER WORLD CACHE PASS: same static geometry as offline fallback; full terrain decoded');
-})().catch(e=>{console.error(e);process.exitCode=1});

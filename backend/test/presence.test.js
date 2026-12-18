@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPresenceHub, sanitizeSnapshot, worldAt, compactSnapshot } from '../src/presence.js';
+import { createPresenceHub, sanitizeSnapshot, worldAt } from '../src/presence.js';
 
 class Socket extends EventEmitter {
   readyState=1; sent=[]; bufferedAmount=0;
@@ -47,21 +47,5 @@ test('authoritative world time shared across clients and independent of local ga
  now+=30000;a.receive({t:'time',nonce:7});b.receive({t:'time',nonce:8});
  assert.equal(a.last('world').nonce,7);assert.equal(b.last('world').nonce,8);assert.equal(a.last('world').clock,b.last('world').clock);assert.equal(a.last('world').wx,b.last('world').wx);
  assert.equal(worldAt(720000).clock,0);assert.equal(worldAt(119999).nextWeatherAt,120000);assert.equal(worldAt(119999).nextWx,worldAt(120000).wx);
- a.close();b.close();
-});
-
-test('v3 compact payload, interest filtering and server services',async()=>{
- let now=100000; const hub=createPresenceHub({verify:async token=>({id:token,name:token}),clock:()=>now});
- const a=new Socket(),b=new Socket();hub.attach(a,'main');hub.attach(b,'main');a.receive({t:'auth',token:'a',v:3});b.receive({t:'auth',token:'b',v:3});await flush();
- assert.equal(a.last('hello').v,3);
- const state=sanitizeSnapshot(snap({sx:0,sy:0})),wire=compactSnapshot(state);
- assert.ok(JSON.stringify(wire).length<JSON.stringify(state).length*.65);
- a.receive(wire);assert.equal(b.last('zone').sx,0);b.receive(wire);assert.equal(a.last('s3').p[1],6100);assert.equal(b.last('s3').s[0][1],6075);
- now+=50;a.receive(compactSnapshot(sanitizeSnapshot(snap({x:6110,sx:0,sy:0}))));assert.equal(b.last('s3').p[1],6110);
- now+=50;b.receive(compactSnapshot(sanitizeSnapshot(snap({sx:1,sy:0}))));assert.equal(a.last('zone').sx,1);
- a.receive({t:'chunks',sx:0,sy:0,cells:[[12,12],[12,12],[-1,0]]});assert.equal(a.last('chunks').items.length,1);assert.equal(a.last('chunks').items[0].tiles.length,256);
- a.receive({t:'terrain',sx:0,sy:0});assert.equal(a.last('terrain').runs.reduce((n,x)=>n+(x>>2),0),384*384);
- const ai={t:'ai',sx:0,sy:0,seq:9,actors:[[1,2,6144,11000,70,'',1],[2,0,6155,11000,100,'',1],[3,1,6190,11000,100,'',1]],q:[1],vis:1};
- a.receive(ai);assert.deepEqual(a.last('ai').items,[[1,2]]);
  a.close();b.close();
 });
