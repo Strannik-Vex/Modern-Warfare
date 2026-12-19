@@ -30,4 +30,12 @@ run('SX=3');run('MWFNet.drawWorld(()=>true,()=>true)');assert.equal(calls.length
 calls.length=0;socket.onmessage({data:JSON.stringify({t:'l',id:2})});run('MWFNet.drawWorld(()=>true,()=>true)');assert.equal(calls.length,0);
 // The large map redraws even while the local player's simulation is paused.
 run("let mapDraws=0;drawMapView=()=>{mapDraws++};render=()=>{};pan='map';loop(200);loop(250);loop(320)");assert.equal(run('mapDraws'),2);
+// дельта-отправка: неизменный снимок не шлём чаще раза в секунду
+mono=0;timers[0]();const n0=socket.sent.length;timers[0]();assert.equal(socket.sent.length,n0);mono=1500;timers[0]();assert.equal(socket.sent.length,n0+1);
+// RTT-пинг и чат
+timers[1]();assert.equal(socket.sent.at(-1).t,'ping');
+socket.onmessage({data:JSON.stringify({t:'pong',n:1})});
+socket.onmessage({data:JSON.stringify({t:'chat',id:2,n:'Ally',color:1,text:'привет'})});
+socket.onmessage({data:JSON.stringify({t:'j',id:3,n:'New',color:2,players:3})});
+run('MWFNet.drawStatus()');
 console.log('COOP CLIENT: native sprites, colored shadows, live squad coordinates, sector filtering, leave passed');

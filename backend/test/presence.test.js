@@ -49,3 +49,21 @@ test('authoritative world time shared across clients and independent of local ga
  assert.equal(worldAt(720000).clock,0);assert.equal(worldAt(119999).nextWeatherAt,120000);assert.equal(worldAt(119999).nextWx,worldAt(120000).wx);
  a.close();b.close();
 });
+
+test('ping/pong, chat sanitizing and rate limit, join/leave notices, heartbeat cleanup',async()=>{
+  const {cleanChat}=await import('../src/presence.js');
+  let now=5000;const hub=createPresenceHub({verify:async t=>({id:t,name:'p-'+t}),clock:()=>now});
+  const a=new Socket(),b=new Socket();hub.attach(a,'chat');hub.attach(b,'chat');
+  a.receive({t:'auth',token:'a'});await flush();b.receive({t:'auth',token:'b'});await flush();
+  assert.equal(a.last('j').players,2);
+  a.receive({t:'ping',n:42});assert.equal(a.last('pong').n,42);
+  a.receive({t:'chat',text:'  привет <b>всем</b>\u0007  '});
+  assert.equal(b.last('chat').text,'привет bвсем/b');
+  assert.equal(a.last('chat').n,'p-a');
+  const before=b.sent.filter(m=>m.t==='chat').length;
+  a.receive({t:'chat',text:'спам'});assert.equal(b.sent.filter(m=>m.t==='chat').length,before);
+  now+=800;a.receive({t:'chat',text:'ok'});assert.equal(b.last('chat').text,'ok');
+  a.receive({t:'chat',text:'x'.repeat(500)});now+=800;a.receive({t:'chat',text:'y'.repeat(500)});assert.equal(b.last('chat').text.length,120);
+  assert.equal(cleanChat(5),'');
+  a.close(1000);assert.equal(b.last('l').players,1);
+});

@@ -6,10 +6,12 @@ const CLASSES = new Set(['assault','sniper','medic','eng','scout','mg','press'])
 const WEAPONS = new Set(['ar','smg','pst','snp','mg','sg','glk','dgl','mp5','p90','m4','scr','rpk','vss','aa12','m82']);
 const VEHICLES = new Set(['amb','jeep','truck','apc','tank','fpv','uaz','buggy','tech','bmp']);
 const STATES = new Set(['','w','d','c']);
+const HEARTBEAT_MS = 15000, CHAT_MS = 700;
 const number = (value, min, max, fallback = 0) => typeof value === 'number' && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
 const integer = (value, min, max, fallback = 0) => Math.round(number(value,min,max,fallback));
 const angle = v => number(v,-10000,10000);
 const short = (v,len) => typeof v==='string'?v.slice(0,len):'';
+export const cleanChat = v => typeof v==='string'?v.replace(/[\u0000-\u001f\u007f<>]/g,'').trim().slice(0,120):'';
 const flag = v => v===true||v===1?1:0;
 function actor(m,root=false) {
     if (!m || typeof m !== 'object' || typeof m.x !== 'number' || !Number.isFinite(m.x) || typeof m.y !== 'number' || !Number.isFinite(m.y)) return null;
@@ -48,6 +50,8 @@ export function createPresenceHub({verify,clock=Date.now}) {
         let me=null,room=null,closed=false,authenticating=false;
         const code=typeof roomName==='string'?roomName.replace(/[^\w-]/g,'').slice(0,24)||'main':'main';
         const timeout=setTimeout(()=>{if(!me)sock.close(4401,'authentication required')},5000);timeout.unref?.();
+        let alive=true;sock.on('pong',()=>{alive=true});
+        const hb=setInterval(()=>{if(!alive){try{sock.terminate?sock.terminate():sock.close()}catch{}return}alive=false;try{sock.ping?.()}catch{}},HEARTBEAT_MS);hb.unref?.();
         const authenticate=async(token)=>{
             if(authenticating||me||closed)return;authenticating=true;
             let user;try{if(typeof token!=='string'||token.length>4096)throw Error('token');user=await verify(token);if(!user||!user.id||!user.name)throw Error('user')}catch{sock.close(4401,'unauthorized');return}
@@ -55,19 +59,23 @@ export function createPresenceHub({verify,clock=Date.now}) {
             room=rooms.get(code);if(!room){room=new Map();rooms.set(code,room)}
             if(room.size>=MAX_MEMBERS){sock.close(4429,'room full');return}
             const used=new Set([...room.values()].map(p=>p.color));let color=0;while(used.has(color))color++;
-            me={sock,id:nextId++,name:short(user.name,36),color,last:0,lastTime:-Infinity,seq:0,snapshot:null};room.set(me.id,me);clearTimeout(timeout);
+            me={sock,id:nextId++,name:short(user.name,36),color,last:0,lastTime:-Infinity,lastChat:-Infinity,seq:0,snapshot:null};room.set(me.id,me);clearTimeout(timeout);
             send(sock,{t:'hello',id:me.id,room:code,players:room.size,color:me.color,v:2,world:worldAt(clock())});
             for(const p of room.values())if(p!==me&&p.snapshot)send(sock,p.snapshot);
+            broadcast(room,{t:'j',id:me.id,n:me.name,color:me.color,players:room.size},me.id);
         };
         sock.on('message',raw=>{
             if(raw.length>16384)return;let m;try{m=JSON.parse(raw.toString())}catch{return}
             if(!me){if(m&&m.t==='auth')void authenticate(m.token);return}
-            const now=clock();if(m?.t==='time'){if(now-me.lastTime>=1000){me.lastTime=now;send(sock,{t:'world',nonce:integer(m.nonce,0,2147483647),...worldAt(now)})}return}if(me.last&&now-me.last<65)return;
+            const now=clock();if(m?.t==='time'){if(now-me.lastTime>=1000){me.lastTime=now;send(sock,{t:'world',nonce:integer(m.nonce,0,2147483647),...worldAt(now)})}return}
+            if(m?.t==='ping'){send(sock,{t:'pong',n:integer(m.n,0,2147483647)});return}
+            if(m?.t==='chat'){const text=cleanChat(m.text);if(text&&now-me.lastChat>=CHAT_MS){me.lastChat=now;const out={t:'chat',id:me.id,n:me.name,color:me.color,text,ts:now};for(const p of room.values())send(p.sock,out)}return}
+            if(me.last&&now-me.last<65)return;
             const data=sanitizeSnapshot(m);if(!data)return;me.last=now;
             me.snapshot={...data,id:me.id,n:me.name,color:me.color,seq:++me.seq,ts:now};
             broadcast(room,me.snapshot,me.id);
         });
-        sock.on('close',()=>{closed=true;clearTimeout(timeout);if(!me)return;room.delete(me.id);broadcast(room,{t:'l',id:me.id});if(!room.size)rooms.delete(code)});
+        sock.on('close',()=>{closed=true;clearTimeout(timeout);clearInterval(hb);if(!me)return;room.delete(me.id);broadcast(room,{t:'l',id:me.id,players:room.size});if(!room.size)rooms.delete(code)});
         if(legacyToken)void authenticate(legacyToken);
     }
     return {attach,online:()=>[...rooms.values()].reduce((n,r)=>n+r.size,0)};
