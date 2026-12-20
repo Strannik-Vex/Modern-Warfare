@@ -6,6 +6,15 @@ backend-check:
   script:
     - cd backend && npm ci && npm run check
 
+game-tests:
+  stage: check
+  image: node:20-alpine
+  script:
+    - node --test backend/test/presence.test.js
+    - node frontend/test/world-map.cjs
+    - node frontend/test/coop-client.cjs
+    - node frontend/test/coop-world.cjs
+
 .build:
   stage: build
   image: docker:27
