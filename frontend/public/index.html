@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>MODERN WARFARE: FRONTLINE 1.3</title>
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>MODERN WARFARE: FRONTLINE 1.3</title>
 <style>
 html,body{margin:0;height:100%;background:#0e100b;overflow:hidden;font:13px Consolas,"Courier New",monospace;color:#d3d9bd}
 canvas{display:block}
@@ -8,6 +8,28 @@ button,select,input{background:#2d3524;color:#d3d9bd;border:1px solid #76864f;pa
 button:hover{background:#4a5832}input{cursor:text;width:300px}
 .lg{height:130px;overflow:auto;background:#161a11;padding:6px;margin:6px 0}
 .s{color:#b9c97c}
+html,body{touch-action:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+#tc,#rot{display:none}
+#tc{position:fixed;inset:0;pointer-events:none;z-index:15;-webkit-user-select:none;user-select:none}
+#tc .zn{position:absolute;bottom:0;width:46%;height:64%;pointer-events:auto;touch-action:none}
+#tcl{left:0}#tcr{right:0}
+#tc .base{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(185,201,124,.45);background:rgba(40,50,30,.25)}
+#tc .knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(185,201,124,.55);border:2px solid rgba(255,255,255,.35)}
+#tcr .base{border-color:rgba(230,120,100,.5)}#tcr .knob{background:rgba(230,120,100,.55)}
+#tc .tb{pointer-events:auto;touch-action:none;width:52px;height:52px;border-radius:12px;border:1px solid rgba(185,201,124,.6);background:rgba(30,38,22,.72);color:#e6ecc8;font:10px/1.1 Consolas,monospace;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0;padding:0}
+#tc .tb b{font-size:19px;font-weight:400;line-height:1.1}#tc .tb.on{background:rgba(120,150,60,.9)}
+#tct{position:absolute;top:calc(6px + env(safe-area-inset-top));right:calc(6px + env(safe-area-inset-right));display:flex;gap:6px;z-index:30;pointer-events:none}
+#tc .cl{position:absolute;top:calc(66px + env(safe-area-inset-top));display:grid;grid-template-columns:52px 52px;gap:6px}
+#tca{right:calc(8px + env(safe-area-inset-right))}#tcb{left:calc(8px + env(safe-area-inset-left))}
+#tcm{display:none;position:absolute;top:calc(66px + env(safe-area-inset-top));right:70px;left:70px;max-height:calc(100% - 80px);overflow:auto;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;background:rgba(20,26,14,.93);border:1px solid #76864f;padding:8px;pointer-events:auto;z-index:25}
+#tc .tb.w{width:auto;height:44px;font-size:12px;padding:0 6px}
+#tc.np .zn,#tc.np .cl,#tc.np #tcm{display:none}
+#rot{position:fixed;inset:0;z-index:99;background:#0e100b;color:#b9c97c;align-items:center;justify-content:center;font-size:20px;text-align:center}
+@media (orientation:portrait){body.mob #rot{display:flex}}
+body.mob #pn{min-width:0;width:94vw;max-width:94vw!important;max-height:86vh;padding:10px;font-size:15px;touch-action:pan-y;overflow:auto}
+body.mob button,body.mob select{min-height:40px;padding:8px 12px}
+body.mob input{width:100%;box-sizing:border-box;min-height:40px;font-size:16px}
+body.mob .lg{height:100px}
 </style></head><body><canvas id="c"></canvas><div id="pn"></div>
 <script src="/js/auth.js"></script>
 <script>
@@ -369,14 +391,14 @@ const dark=()=>{const h=clock;return h<4?.7:h<7?.7*(1-(h-4)/3):h<18?0:h<21?.7*(h
 function wm(){return{x:cam.x+(ms.x-W/2)/cam.z,y:cam.y+(ms.y-H/2)/cam.z}}
 function weapon(){return WPN[P.w[P.cur]]}
 function updP(dt){const p=P;if(p.dead)return;const m=wm();p.a=Math.atan2(m.y-p.y,m.x-p.x);
- let dx=(keys[KB.right]?1:0)-(keys[KB.left]?1:0),dy=(keys[KB.down]?1:0)-(keys[KB.up]?1:0);
+ let dx=cl((keys[KB.right]?1:0)-(keys[KB.left]?1:0)+TV.x,-1,1),dy=cl((keys[KB.down]?1:0)-(keys[KB.up]?1:0)+TV.y,-1,1);
  const wt=p.w.length*4+Object.values(p.res).reduce((a,b)=>a+b,0)*.02+p.med*.3+p.mat*.08;p.pose=keys[KB.prone]?2:keys[KB.crouch]?1:0;
  if(p.veh){const v=p.veh;if(v.k=='fpv'){fpv(v,dx,dy,dt);return}tankCtl(v,p,dt);v.sp+=(-dy*(VSP[v.k]||160)-v.sp)*Math.min(1,dt*1.2)*(v.fuel>0?1:0);v.fuel=Math.max(0,v.fuel-Math.abs(v.sp)*dt*.0008);v.a+=dx*dt*1.9*cl(v.sp/120,-1,1);const nx=v.x+Math.cos(v.a)*v.sp*dt,ny=v.y+Math.sin(v.a)*v.sp*dt;
   if(blocked(nx,ny,26)){const o=blocked(nx,ny,26);if(Math.abs(v.sp)>90){v.hp-=Math.abs(v.sp)*.12;if(o.t=='b'){o.hp-=60;bhp.set(o.id,o.hp)}snd('boom',v.x,v.y)}v.sp*=-.3}else{v.x=nx;v.y=ny}
   for(const e of A)if(e.st!='d'&&e.st!='c'&&!e.veh&&Math.abs(v.sp)>80&&Math.hypot(e.x-v.x,e.y-v.y)<30)hurt(e,Math.abs(v.sp)*.4,'p');
   if(v.hp<=0){boom(v.x,v.y,120,90,'v');p.veh=null;v.pass.forEach(a=>a.veh=null);v.pass=[];hurt(p,60)}
   p.x=v.x;p.y=v.y;if(v.hp<80&&R()<.3)part(v.x,v.y,rr(-10,10),-30,1,'#444',8);return}
- const l=Math.hypot(dx,dy)||1;let sp=125*SPEC[p.spec].spd*[1,.55,.3][p.pose]*(wt>45?.75:1)*(p.carry?.6:1)*(md.r?.7:1);
+ const l=Math.max(1,Math.hypot(dx,dy));let sp=125*SPEC[p.spec].spd*[1,.55,.3][p.pose]*(wt>45?.75:1)*(p.carry?.6:1)*(md.r?.7:1);
  const run=keys[KB.sprint]&&p.st>5&&p.pose==0&&(dx||dy)&&!p.carry;if(run){sp*=1.6;p.st-=22*dt}else p.st=Math.min(100,p.st+(p.pose?18:11)*dt);
  if(dx||dy){mv(p,dx/l*sp*dt,dy/l*sp*dt,9);p.ph+=sp*dt*.09}trail(p,dt,!!(dx||dy));
  if(p.bl){p.hp-=1.2*dt;if(p.hp<=0)die()}
@@ -805,8 +827,8 @@ function pressHud(){
  g.save();g.font='12px Consolas';g.fillStyle='rgba(15,22,16,.8)';g.fillRect(12,Math.max(110,H-155),Math.max(g.measureText(line).width,250)+12,42);g.fillStyle=rec?'#ef7777':'#9dd4e6';g.fillText(line,18,Math.max(110,H-155)+15);g.fillStyle='#d3d9bd';g.fillText(pressKey('photo')+' фото · '+pressKey('rec')+' видео · '+pressKey('archive')+' архив · '+pressKey('quests')+' задания',18,Math.max(110,H-155)+31);g.restore();
 }
 
-function menu(){st='menu';pan='menu';open(`<h2>MODERN WARFARE: FRONTLINE</h2><p>Тактический sandbox. Выберите специальность:</p>${Object.keys(SPEC).map(k=>`<button onclick="newGame('${k}');closeP()">${SPEC[k].n}<br><small>${SPEC[k].w.map(w=>WPN[w].n).join(', ')}</small></button>`).join('')}<br><br>${localStorage.mwfSave?'<button onclick="load()">Продолжить</button>':''}<button onclick="settings()">Настройки</button><p class="s">WASD — движение, ЛКМ — огонь, ПКМ — прицел, E — взаимодействие, F — подобрать, H — помощь, B — строить, G — граната (T — тип), Tab — инвентарь, M — карта, J — задания, Красная зона на карте — вражеская точка: встаньте в круг, зачистите охрану и удерживайте. Мир — один большой сектор. В карте (M) ЛКМ или колёсико мыши ставит метку с расстоянием, ПКМ убирает. V — панель приказов отряду, X — отряд в точку у курсора, Z — разделить отряд, K — артудар ($300). В здания можно входить (дверь — с южной стороны). Военкор: F2 — фото, I — видео, F3 — личный архив, J — редакция и публикация репортажей. B, 0 — выбор дрона. B, L — станция защиты от FPV.</p>`)}
-function settings(back){pan='set';open(`<h2>Настройки</h2>Графика: <select onchange="S.gfx=this.value;S.npc=GF[S.gfx].npc;saveS();settings()">${['low','med','high'].map(k=>`<option value="${k}" ${S.gfx==k?'selected':''}>${{low:'Низкая',med:'Средняя',high:'Высокая'}[k]}</option>`).join('')}</select><br>Лимит FPS: <select onchange="S.fps=+this.value;saveS()">${[30,60,120].map(k=>`<option ${S.fps==k?'selected':''}>${k}</option>`).join('')}</select><br>Частицы: <input type="checkbox" style="width:auto" ${S.part?'checked':''} onchange="S.part=this.checked;saveS()"><br>Дальность прорисовки: <input type="range" style="width:140px" min=".5" max="1.3" step=".1" value="${S.draw}" onchange="S.draw=+this.value;saveS()"><br>Активные NPC: <input type="range" style="width:140px" min="10" max="120" value="${S.npc}" onchange="S.npc=+this.value;saveS()"> <br><b>Клавиши (нажмите кнопку, затем клавишу):</b><br>${Object.keys(KB).map(k=>`<button onclick="rebind='${k}';this.textContent='...'">${KN[k]}: ${KB[k].replace('Key','')}</button>`).join('')}<br><br><button onclick="${st=='menu'?'menu()':'pauseM()'}">Назад</button>`)}
+function menu(){st='menu';pan='menu';open(`<h2>MODERN WARFARE: FRONTLINE</h2><p>Устройство: ${DEV=='mob'?'📱 Телефон':'🖥 ПК'} <button onclick="devSelect()">Сменить</button></p><p>Тактический sandbox. Выберите специальность:</p>${Object.keys(SPEC).map(k=>`<button onclick="newGame('${k}');closeP()">${SPEC[k].n}<br><small>${SPEC[k].w.map(w=>WPN[w].n).join(', ')}</small></button>`).join('')}<br><br>${localStorage.mwfSave?'<button onclick="load()">Продолжить</button>':''}<button onclick="settings()">Настройки</button><p class="s">${DEV=='mob'?MOBHELP:PCHELP}</p>`)}
+function settings(back){pan='set';open(`<h2>Настройки</h2>Устройство: <button onclick="devSelect(1)">${DEV=='mob'?'📱 Телефон':'🖥 ПК'} — сменить</button><br>Графика: <select onchange="S.gfx=this.value;S.npc=GF[S.gfx].npc;saveS();settings()">${['low','med','high'].map(k=>`<option value="${k}" ${S.gfx==k?'selected':''}>${{low:'Низкая',med:'Средняя',high:'Высокая'}[k]}</option>`).join('')}</select><br>Лимит FPS: <select onchange="S.fps=+this.value;saveS()">${[30,60,120].map(k=>`<option ${S.fps==k?'selected':''}>${k}</option>`).join('')}</select><br>Частицы: <input type="checkbox" style="width:auto" ${S.part?'checked':''} onchange="S.part=this.checked;saveS()"><br>Дальность прорисовки: <input type="range" style="width:140px" min=".5" max="1.3" step=".1" value="${S.draw}" onchange="S.draw=+this.value;saveS()"><br>Активные NPC: <input type="range" style="width:140px" min="10" max="120" value="${S.npc}" onchange="S.npc=+this.value;saveS()"> <br><b>Клавиши (нажмите кнопку, затем клавишу):</b><br>${Object.keys(KB).map(k=>`<button onclick="rebind='${k}';this.textContent='...'">${KN[k]}: ${KB[k].replace('Key','')}</button>`).join('')}<br><br><button onclick="${st=='menu'?'menu()':'pauseM()'}">Назад</button>`)}
 function pauseM(){st='pause';pan='pause';open(`<h2>Пауза</h2><button onclick="closeP()">Продолжить</button><button onclick="save()">Сохранить</button>${P&&P.spec=='press'?'<button onclick="toggleGameRecording()">'+(gameRecorder&&gameRecorder.state==='recording'?'Остановить запись':'Записать игру')+'</button><button onclick="pressJournal()">Редакция</button><button onclick="pressArchive()">Архив</button>':''}<button onclick="load()">Загрузить</button><button onclick="settings()">Настройки</button><button onclick="location.reload()">В главное меню</button>`)}
 function inv(){pan='inv';open(`<h2>Инвентарь</h2>${P.w.map((w,i)=>`<div>${i==P.cur?'▶':''} ${WPN[w].n}: ${P.mag[w]}/${P.res[w]} <button onclick="P.cur=${i};inv()">Взять</button></div>`).join('')}<p>Гранаты: осколочные ${P.gr.frag}, дымовые ${P.gr.smoke}, светошумовые ${P.gr.flash} (выбрано: ${P.gt}, T — смена)<br>Аптечки: ${P.med}<br>Стройматериалы: ${Math.round(P.mat)}<br>Вода: ${P.water}</p>`)}
 function quests(general=false){if(P?.spec==='press'&&!general)return pressJournal();pan='q';open(`<h2>Журнал заданий</h2>${QL.map(q=>`<p><b>${q.n}</b> ${q.got}/${q.need}${q.done?' ✔':''}<br>${q.d}<br><span class="s">Награда: ${Object.keys(q.rw).map(k=>({mat:'материалы',med:'аптечки',ammo:'патроны'})[k]).join(', ')}. Провал/гибель мирных снижает репутацию.</span></p>`).join('')}<p>Репутация: ${rep}. Эвакуировано: ${cnt.evac}, спасено раненых: ${cnt.resc}, убито врагов: ${cnt.kill}. Блокпост: ${ctrl.chk?'ваш':'у противника'}.</p>${P.spec==='press'?'<button onclick="pressJournal()">Редакция</button>':''}`)}
@@ -823,7 +845,7 @@ function drawMapView(){const c=$('mc');if(!c||!MAPC)return;const meta=$('map-met
   x.fillStyle='#4df';x.beginPath();x.moveTo(wx,wy);x.lineTo(wx-8,wy-20);x.lineTo(wx+8,wy-20);x.fill();x.beginPath();x.arc(wx,wy-24,7,0,6.3);x.fill();
   x.font='bold 16px Consolas';x.lineWidth=3;x.strokeStyle='#000';const t=fmtD(Math.hypot(WPT.x-P.x,WPT.y-P.y));x.strokeText(t,wx,wy-42);x.fillStyle='#fff';x.fillText(t,wx,wy-42)}
  x.save();x.translate(P.x*k,P.y*k);x.rotate(P.a);x.fillStyle='#fff';x.strokeStyle='#e22';x.lineWidth=3;x.beginPath();x.moveTo(12,0);x.lineTo(-8,-8);x.lineTo(-4,0);x.lineTo(-8,8);x.closePath();x.fill();x.stroke();x.restore()}
-function mapClick(e){e.preventDefault();const c=$('mc'),r=c.getBoundingClientRect(),fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;if(DRN&&e.button!=2){DRN.pt={x:cl(fx,0,1)*WP_,y:cl(fy,0,1)*WP_};droneMenu();return}if(e.button==2){WPT=null;note('Метка убрана')}else{WPT={x:cl(fx,0,1)*WP_,y:cl(fy,0,1)*WP_};note('Метка поставлена: '+fmtD(Math.hypot(WPT.x-P.x,WPT.y-P.y)))}drawMapView()}
+function mapClick(e){e.preventDefault();const c=$('mc'),r=c.getBoundingClientRect(),fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;if(DRN&&e.button!=2){DRN.pt={x:cl(fx,0,1)*WP_,y:cl(fy,0,1)*WP_};droneMenu();return}if(e.button==2||(DEV=='mob'&&WPT&&Math.hypot(WPT.x/WP_-fx,WPT.y/WP_-fy)<.03)){WPT=null;note('Метка убрана')}else{WPT={x:cl(fx,0,1)*WP_,y:cl(fy,0,1)*WP_};note('Метка поставлена: '+fmtD(Math.hypot(WPT.x-P.x,WPT.y-P.y)))}drawMapView()}
 const fmtD=d=>{const m=Math.round(d/10);return m>=1000?(m/1000).toFixed(1)+' км':m+' м'};
 function wptHud(){if(!WPT||P.dead)return;const d=Math.hypot(WPT.x-P.x,WPT.y-P.y);if(d<40){note('Вы достигли метки');WPT=null;return}
  const z=cam.z;let X=(WPT.x-cam.x)*z+W/2,Y=(WPT.y-cam.y)*z+H/2;const m=36,on=X>m&&X<W-m&&Y>m&&Y<H-m;g.save();g.textAlign='center';g.font='bold 14px Consolas';
@@ -856,7 +878,54 @@ cv.onwheel=e=>{if(bm&&st=='play'&&!pan){rotB();return}cam.z=cl(cam.z*(e.deltaY<0
 let last=0,fpsT=0,fc=0,ft=0,mapRefresh=0;
 function loop(t){requestAnimationFrame(loop);const dt0=(t-last)/1000;if(dt0<1/S.fps-.002)return;last=t;const dt=Math.min(.05,dt0);fc++;ft+=dt0;if(ft>1){fpsT=fc;fc=0;ft=0}
  if(P)tickWorld(dt,st=='play'&&!pan);if(st=='play'&&!pan)update(dt);else buzzOff();if(pan==='map'&&t-mapRefresh>=100){mapRefresh=t;drawMapView()}if(P&&(st=='play'||st=='pause'||st=='dead'))render(dt);else{g.fillStyle='#10130c';g.fillRect(0,0,W,H);g.fillStyle='#2a3320';g.font='bold 54px Consolas';g.fillText('MODERN WARFARE: FRONTLINE',W/2-430,H/2-250)}}
-menu();requestAnimationFrame(loop);
+// ================= ВЫБОР УСТРОЙСТВА И СЕНСОРНОЕ УПРАВЛЕНИЕ =================
+var DEV=localStorage.mwfDev||'';const PCHELP='WASD — движение, ЛКМ — огонь, ПКМ — прицел, E — взаимодействие, F — подобрать, H — помощь, B — строить, G — граната (T — тип), Tab — инвентарь, M — карта, J — задания, Красная зона на карте — вражеская точка: встаньте в круг, зачистите охрану и удерживайте. Мир — один большой сектор. В карте (M) ЛКМ или колёсико мыши ставит метку с расстоянием, ПКМ убирает. V — панель приказов отряду, X — отряд в точку у курсора, Z — разделить отряд, K — артудар ($300). В здания можно входить (дверь — с южной стороны). Военкор: F2 — фото, I — видео, F3 — личный архив, J — редакция и публикация репортажей. B, 0 — выбор дрона. B, L — станция защиты от FPV.';
+const MOBHELP='Левый стик — движение. Правый стик — прицел: потяните дальше — идёт огонь, короткий тап по правому стику — одиночный выстрел. Кнопки по бокам: ✋ взаимодействие, перезарядка, граната, смена оружия, подобрать, помощь раненому, ⚡ бег и присесть (переключатели). Вверху: пауза, карта, инвентарь, задания, ⋯ — остальные команды (отряд, строительство, дроны, авиаудар, рация). Тап по экрану ставит постройку или точку приказа. Союзникам можно писать приказы: «Говорить» → «возьми 3 солдат и едьте на блокпост», «возьми дрон».';
+function devSelect(from){if(!from){st='menu';pan='menu'}else pan='dev';const co=matchMedia('(pointer:coarse)').matches;
+ open(`<h2>MODERN WARFARE: FRONTLINE</h2><p>Выберите устройство — от этого зависит управление:</p><button onclick="setDev('pc',${from?1:0})" style="width:46%;min-height:90px">🖥 Компьютер<br><small>клавиатура и мышь${co?'':' · рекомендуется'}</small></button><button onclick="setDev('mob',${from?1:0})" style="width:46%;min-height:90px">📱 Телефон / планшет<br><small>стики и кнопки на экране${co?' · рекомендуется':''}</small></button><p class="s">Выбор можно изменить в главном меню и в настройках.</p>`)}
+function setDev(v,from){DEV=v;localStorage.mwfDev=v;applyDev(true);if(v=='mob'){try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{});screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}if(from)settings();else menu()}
+function applyDev(ch){document.body.classList.toggle('mob',DEV=='mob');if(DEV!='mob'){TV.x=TV.y=0;keys[KB.sprint]=0;keys[KB.crouch]=0;keys[KB.prone]=0;md.r=0;const t=$('tc');if(t)t.style.display='none';return}
+ tcBuild();if(ch||!localStorage.mwfMobInit){localStorage.mwfMobInit=1;if(!localStorage.mwfS||ch){S.gfx='low';S.npc=GF.low.npc;saveS()}cam.z=.85}ms.x=W/2+200;ms.y=H/2}
+var TV={x:0,y:0},tcSheetOpen=0;
+function tcKey(c){if(!c)return;const o={code:c,target:document.body,repeat:false,preventDefault(){}};try{onkeydown(o)}finally{setTimeout(()=>onkeyup({code:c}),70)}}
+const TCSHEET=[['squad','Отряд'],['move','Отряд в точку'],['split','Разделить отряд'],['build','Строить'],['nv','ПНВ'],['link','Дрон'],['fill','Засыпать яму'],['jam','Станция РЭБ'],['air','Авиаудар'],['rad','Рация'],['arty','Артудар'],['rec','Запись'],['photo','Фото'],['archive','Архив']];
+function tcAct(a){initA();
+ if(a=='more'){tcSheetOpen=!tcSheetOpen;tcRenderSheet();return}
+ if(a=='sprint'||a=='crouch'||a=='prone'){const c=KB[a];keys[c]=keys[c]?0:1;if(a=='prone'&&keys[c])keys[KB.crouch]=0;if(a=='crouch'&&keys[c])keys[KB.prone]=0;tcMarks();return}
+ if(a=='aim'){md.r=md.r?0:1;tcRenderSheet();return}
+ if(a=='zin'){cam.z=cl(cam.z*1.15,.7,1.6);return}if(a=='zout'){cam.z=cl(cam.z/1.15,.7,1.6);return}
+ if(a=='fs'){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}return}
+ if(a=='gtype'){tcKey('KeyT');return}
+ if(a.startsWith('Digit')){tcKey(a);return}
+ if(a=='settings'){tcSheetOpen=0;tcRenderSheet();if(st=='play')tcKey(KB.pause);return}
+ tcKey(KB[a]);if(TCSHEET.some(z=>z[0]==a)){tcSheetOpen=0;tcRenderSheet()}}
+function tcMarks(){for(const b of document.querySelectorAll('#tc .tb[data-a]')){const a=b.dataset.a;b.classList.toggle('on',(a=='sprint'||a=='crouch'||a=='prone')?!!keys[KB[a]]:a=='aim'?!!md.r:false)}}
+function tcRenderSheet(){const sh=$('tcm');if(!sh)return;sh.style.display=tcSheetOpen?'grid':'none';if(!tcSheetOpen)return;
+ let h=TCSHEET.map(([a,n])=>`<button class="tb w" data-a="${a}">${n}</button>`).join('')+`<button class="tb w" data-a="gtype">Тип гранаты</button><button class="tb w" data-a="prone">Лечь</button><button class="tb w${md.r?' on':''}" data-a="aim">Прицел (ПКМ)</button><button class="tb w" data-a="zin">Зум +</button><button class="tb w" data-a="zout">Зум −</button><button class="tb w" data-a="fs">Во весь экран</button>`;
+ if(bm)h+=[1,2,3,4,5,6,7,8,9,0].map(n=>`<button class="tb w" data-a="Digit${n}">Инстр. ${n}</button>`).join('');sh.innerHTML=h;tcBind(sh);tcMarks()}
+function tcBind(root){for(const b of root.querySelectorAll('[data-a]'))b.onpointerdown=e=>{e.preventDefault();tcAct(b.dataset.a)}}
+function tcStick(zn,cb){const base=zn.firstElementChild,kn=base.firstElementChild,RD=55;let id=null,cx=0,cy=0,t0=0,mx=0;
+ const home=()=>{const r=zn.getBoundingClientRect();if(!r.width)return;base.style.left=(zn.id=='tcl'?100:r.width-100)+'px';base.style.top=(r.height-100)+'px'};zn.home=home;
+ const mv=e=>{if(e.pointerId!==id)return;const r=zn.getBoundingClientRect();let dx=e.clientX-r.left-cx,dy=e.clientY-r.top-cy;const l=Math.hypot(dx,dy);if(l>RD){dx*=RD/l;dy*=RD/l}kn.style.transform=`translate(${dx}px,${dy}px)`;const m=Math.min(1,l/RD);mx=Math.max(mx,m);cb(dx/RD,dy/RD,m,true)};
+ zn.onpointerdown=e=>{if(id!=null)return;e.preventDefault();initA();id=e.pointerId;try{zn.setPointerCapture(id)}catch(_){}const r=zn.getBoundingClientRect();cx=e.clientX-r.left;cy=e.clientY-r.top;base.style.left=cx+'px';base.style.top=cy+'px';t0=performance.now();mx=0;mv(e)};
+ zn.onpointermove=mv;
+ zn.onpointerup=zn.onpointercancel=e=>{if(e.pointerId!==id)return;e.preventDefault();id=null;kn.style.transform='';home();cb(0,0,0,false,{tap:e.type=='pointerup'&&performance.now()-t0<220&&mx<.3})}}
+function tcBuild(){if($('tc'))return;const d=document.createElement('div');d.id='tc';
+ d.innerHTML=`<div id="tcl" class="zn"><div class="base"><div class="knob"></div></div></div><div id="tcr" class="zn"><div class="base"><div class="knob"></div></div></div>
+<div id="tct"><button class="tb" data-a="pause"><b>⏸</b>Пауза</button><button class="tb" data-a="map"><b>🗺</b>Карта</button><button class="tb" data-a="inv"><b>🎒</b>Рюкзак</button><button class="tb" data-a="quests"><b>📋</b>Задания</button><button class="tb" data-a="more"><b>⋯</b>Ещё</button></div>
+<div id="tca" class="cl"><button class="tb" data-a="use"><b>✋</b>Действие</button><button class="tb" data-a="reload"><b>⟳</b>Заряд</button><button class="tb" data-a="gren"><b>💣</b>Граната</button><button class="tb" data-a="swap"><b>🔫</b>Оружие</button></div>
+<div id="tcb" class="cl"><button class="tb" data-a="sprint"><b>⚡</b>Бег</button><button class="tb" data-a="crouch"><b>🧎</b>Присесть</button><button class="tb" data-a="pick"><b>📦</b>Взять</button><button class="tb" data-a="heal"><b>➕</b>Помочь</button></div>
+<div id="tcm"></div>`;
+ document.body.appendChild(d);const r=document.createElement('div');r.id='rot';r.textContent='📱 Поверните телефон горизонтально';document.body.appendChild(r);
+ tcBind(d);tcStick($('tcl'),(x,y,m)=>{if(m<.15){TV.x=TV.y=0}else{TV.x=x;TV.y=y}});
+ tcStick($('tcr'),(x,y,m,act,o)=>{if(act&&m>.2){ms.x=W/2+x/m*300;ms.y=H/2+y/m*300}const f=act&&m>.55;if(f&&!md.l)md.f=1;md.l=f?1:0;if(o&&o.tap){md.l=1;md.f=1;setTimeout(()=>{md.l=0},90)}});
+ setInterval(()=>{const t=$('tc');if(!t||DEV!='mob')return;const play=!!P&&st=='play',vis=play||(!!P&&st=='pause');t.style.display=vis?'block':'none';t.classList.toggle('np',!!pan||!play);
+  if(!play||pan){if(TV.x||TV.y){TV.x=TV.y=0}if(!pan||!play)md.l=0;if(tcSheetOpen){tcSheetOpen=0;tcRenderSheet()}}
+  if(vis&&!pan){$('tcl').home();$('tcr').home()}tcMarks()},150)}
+document.addEventListener('gesturestart',e=>e.preventDefault());
+function boot(){if(DEV){applyDev();menu()}else devSelect()}
+boot();requestAnimationFrame(loop);
+
 </script>
 <script src="/js/online.js"></script>
 </body></html>
