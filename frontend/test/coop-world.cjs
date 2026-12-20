@@ -78,6 +78,12 @@ async function main(){
  assert.ok(gboss&&gboss[0]===1,'guest sees the monster');
  c1.run('updLab(.05)');c2.run('updLab(.05)');
  for(const c of [c1,c2]){assert.equal(c.run('NIGHT'),true,'eternal night on every client');c.run('tickWorld(.05,true)');assert.equal(c.run('clock'),0);assert.equal(c.run('dark()'),.85)}
+ // the monster hunts the people who captured the lab and kills everything on the way
+ c1.run("A.find(e=>e.boss).x=P.x+500;A.find(e=>e.boss).y=P.y");const civ=c1.run("(()=>{const b=A.find(e=>e.boss),c=mkA('c',b.x-200,b.y,'',{});c.hp=50;return c.uid})()");
+ const d0=c1.run("Math.hypot(A.find(e=>e.boss).x-P.x,A.find(e=>e.boss).y-P.y)");
+ for(let i=0;i<50;i++){c1.run('updLab(.1)');}
+ assert.ok(c1.run("Math.hypot(A.find(e=>e.boss).x-P.x,A.find(e=>e.boss).y-P.y)")<d0-150,'monster walks toward the capturers');
+ assert.ok(c1.run(`A.find(e=>e.uid===${civ}).st==='d'`),'monster kills whatever is in its path');
  // guest chips the monster down, host applies it
  const gm0=c2.run('P.money');
  for(let i=0;i<30;i++){c2.run("hurt(A.find(e=>e.boss),250,'p')");await pump(1);if(c1.run("LAB.dead"))break}

@@ -90,7 +90,7 @@ if (location.protocol === "http:" || location.protocol === "https:") {
       e.push([o.uid,Math.round(o.x),Math.round(o.y),+(o.a||0).toFixed(2),Math.round(o.hp),o.st==='d'?2:o.st==='w'?1:0,o.k,o.w||'ar',+(o.ph||0).toFixed(2),(o.mvg?1:0)|(o.fl>0?2:0)|(o.off?4:0)|(o.raid?8:0)|(o.boss?16:0),o.veh?vid(o.veh):0,o.col||'',o.pose||0])}
     for(const w of V){if(w.team!=='e'||w.ghost||w.hp<=0||!inRange(w.x,w.y,pts))continue;if(v.length>=30)break;v.push([vid(w),w.k,Math.round(w.x),Math.round(w.y),+(w.a||0).toFixed(2),+(w.tur||0).toFixed(2),Math.round(w.hp),w.max||100])}
     const m={t:'en',e,v,lab:[LAB.cap?1:0,LAB.dead?1:0,Math.round(LAB.cp||0),LAB.g?1:0]};if(++enTick%10===0)m.own={...OWN};sendRaw(m)}
-  let labSeen=false;
+  let labSeen=false,bossT=0;
   function netLab(l){if(!Array.isArray(l)||l.length<3)return;const cap=l[0]?1:0,dead=l[1]?1:0;
     if(labSeen){if(cap&&!LAB.cap){P.money+=3000;P.mf=(P.mf||0)+3000;P.mfT=2.5;rep+=10;note('★ Лаборатория захвачена (+$3000)');note('☣ В северо-западном углу карты появился монстр. Наступила вечная ночь — пока он жив.')}
       if(dead&&!LAB.dead)note('★ Монстр повержен! Ночь отступает')}
@@ -120,7 +120,7 @@ if (location.protocol === "http:" || location.protocol === "https:") {
   function flush(){if(hitE.size||hitV.size){sendEv('hit',{e:[...hitE],v:[...hitV]},hostId());hitE.clear();hitV.clear()}
     if(shotQ.length){sendEv('sh',{s:shotQ.slice(0,40)});shotQ=[]}}
   setInterval(()=>{try{if(!ready)return;roleTick();if(!wasGuest)sendEn();flush()}catch{}},60);
-  function netTick(dt){try{roleTick();if(!ready)return;if(wasGuest){A=A.filter(e=>e.t!=='e'||e.ghost);V=V.filter(v=>v.team!=='e'||v.ghost);ghostStep(dt);window.PG=[]}
+  function netTick(dt){try{roleTick();if(!ready)return;if(wasGuest){A=A.filter(e=>e.t!=='e'||e.ghost);V=V.filter(v=>v.team!=='e'||v.ghost);ghostStep(dt);window.PG=[];const bb=A.find(e=>e.boss&&e.ghost&&e.st!=='d');if(bb){bossT-=dt;if(bossT<=0){bossT=.25;if(!P.dead&&!P.veh&&Math.hypot(P.x-bb.x,P.y-bb.y)<55)hurt(P,30,'e');for(const v of V)if(v.team!=='e'&&!v.ghost&&v.hp>0&&Math.hypot(v.x-bb.x,v.y-bb.y)<75)v.hp-=400}}}
     else{const now=Date.now(),l=[];for(const p of mates())if(p.player.st!=='d'){const q=poseAt(p.player,now);l.push({x:q.x,y:q.y,hp:q.hp||100,st:'',t:'a',peer:p.id,pose:q.pose|0,hit:0,veh:null,uid:-p.id})}window.PG=l}}catch{}}
   const anyMates=()=>ready&&mates().length>0;
   function netShot(x,y,a,w,t){if(!anyMates())return;if(t==='p')shotQ.push([0,Math.round(x),Math.round(y),+a.toFixed(3),w.dmg,w.spd,w.rng,+(w.sp||0).toFixed(3),w.pel||1]);else if(t==='e'&&!wasGuest)shotQ.push([1,Math.round(x),Math.round(y),+a.toFixed(3),w.dmg,w.spd,w.rng,+(w.sp||0).toFixed(3),w.pel||1])}

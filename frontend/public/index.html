@@ -446,6 +446,7 @@ var LAB={cap:0,dead:0,cp:0,g:0,bt:0,sm:0,found:0},NIGHT=false;
 const LABX=352*T,LABY=352*T,BOSSX=34*T,BOSSY=34*T;
 function spawnBoss(){if(NETG||LAB.dead||A.some(e=>e.boss&&e.st!='d'))return;const b=mkA('e',BOSSX,BOSSY,'',{boss:1,hp:5000,mhp:5000,w:'mg',k:'assault',col:'#3a0f4a',hx:BOSSX,hy:BOSSY});b.mag=WPN.mg.mag;return b}
 function nearestHuman(b){let t=P.dead?null:P,bd=t?dist(b,P):1e9;for(const q of PG){const d=dist(b,q);if(d<bd){bd=d;t=q}}return t}
+function bossTarget(b){const w=LAB.who,c=[];if(w){if(w.h&&!P.dead)c.push(P);for(const q of PG)if(w.p&&w.p.includes(q.peer))c.push(q)}let t=null,bd=1e9;for(const q of c){const d=dist(b,q);if(d<bd){bd=d;t=q}}return t||nearestHuman(b)}
 function updLab(dt){
  NIGHT=A.some(e=>e.boss&&e.st!='d');
  if(NETG||(P.dead&&!PG.length)||SX||SY)return;
@@ -456,12 +457,16 @@ function updLab(dt){
   if(!LAB.g&&dl<1100){LAB.g=1;for(let i=0;i<8;i++){const x=LABX+rr(-130,130),y=LABY+rr(-130,130);if(!blocked(x,y,12))mkA('e',x,y,'',{hx:LABX,hy:LABY})}}
   let a=!P.dead&&Math.hypot(P.x-LABX,P.y-LABY)<170?1:0;a+=window.MWFNet?MWFNet.near(LABX,LABY,170):0;let e=0;for(const u of A)if(u.t=='e'&&u.st==''&&Math.hypot(u.x-LABX,u.y-LABY)<200)e++;
   if(a&&!e){const p0=LAB.cp;LAB.cp+=dt*(5+a*2);for(const q of[25,50,75])if(p0<q&&LAB.cp>=q)note('Лаборатория: захват '+q+'%')}else LAB.cp=Math.max(0,LAB.cp-dt*3);
-  if(LAB.cp>=100){LAB.cap=1;P.money+=3000;rep+=10;note('★ Лаборатория захвачена (+$3000)');note('☣ В северо-западном углу карты появился монстр. Наступила вечная ночь — пока он жив.');spawnBoss()}
+  if(LAB.cp>=100){LAB.who={h:!P.dead&&Math.hypot(P.x-LABX,P.y-LABY)<170?1:0,p:PG.filter(q=>q.peer&&Math.hypot(q.x-LABX,q.y-LABY)<170).map(q=>q.peer)};LAB.cap=1;P.money+=3000;rep+=10;note('★ Лаборатория захвачена (+$3000)');note('☣ В северо-западном углу карты появился монстр. Наступила вечная ночь — пока он жив. Он идёт за захватившими и убивает всё на пути.');spawnBoss()}
   return}
  if(LAB.dead)return;
  LAB.bt-=dt;if(LAB.bt<=0){LAB.bt=3;if(!NIGHT)spawnBoss()}
  const b=A.find(e=>e.boss&&e.st!='d');if(!b)return;
- if(!b.tgt&&!b.veh){const t=nearestHuman(b);if(t)stepTo(b,t.x,t.y,60,dt)}
+ if(!b.veh){const t=bossTarget(b);if(t){b.sk=(b.sk||0)-dt;if(b.sk<=0){b.sk=1.5;b.brk=Math.hypot(b.x-(b.px||0),b.y-(b.py||0))<25?1.5:0;b.px=b.x;b.py=b.y}
+  if(b.brk>0){b.brk-=dt;const an=Math.atan2(t.y-b.y,t.x-b.x);b.x+=Math.cos(an)*90*dt;b.y+=Math.sin(an)*90*dt;b.a=an;b.mvg=1;b.ph+=8*dt}else stepTo(b,t.x,t.y,75,dt)}
+  b.stT=(b.stT||0)-dt;if(b.stT<=0){b.stT=.25;for(const o of A){if(o===b||o.t=='e'||o.gone||o.ghost||o.st=='d'||o.veh)continue;if(dist(o,b)<55){hurt(o,999,b);if(o.st=='w')hurt(o,999,b)}}
+   for(const v of V)if(v.team!='e'&&!v.ghost&&v.hp>0&&dist(v,b)<75)v.hp-=400;
+   if(!P.dead&&!P.veh&&dist(P,b)<55)hurt(P,30,b)}}
  LAB.sm-=dt;if(LAB.sm<=0){LAB.sm=25;if(A.filter(e=>e.t=='e'&&e.st==''&&!e.boss&&dist(e,b)<400).length<8)for(let i=0;i<2;i++)mkA('e',b.x+rr(-60,60),b.y+rr(-60,60),'',{hx:b.x,hy:b.y})}}
 function drawLab(){if(Math.abs(LABX-cam.x)>W/cam.z/2+260||Math.abs(LABY-cam.y)>H/cam.z/2+260)return;
  g.save();g.translate(LABX,LABY);g.fillStyle='#3a3d38';g.fillRect(-180,-180,360,360);g.strokeStyle='#d8b020';g.lineWidth=6;g.setLineDash([22,16]);g.strokeRect(-180,-180,360,360);g.setLineDash([]);
