@@ -15,6 +15,7 @@ game-tests:
     - node frontend/test/coop-client.cjs
     - node frontend/test/coop-world.cjs
     - node frontend/test/voices.cjs
+    - node frontend/test/jobs.cjs
 
 .build:
   stage: build
