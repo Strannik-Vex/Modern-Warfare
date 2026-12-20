@@ -62,7 +62,7 @@ export function createPresenceHub({verify,clock=Date.now}) {
         sock.on('message',raw=>{
             if(raw.length>16384)return;let m;try{m=JSON.parse(raw.toString())}catch{return}
             if(!me){if(m&&m.t==='auth')void authenticate(m.token);return}
-            const now=clock();if(m?.t==='time'){if(now-me.lastTime>=1000){me.lastTime=now;send(sock,{t:'world',nonce:integer(m.nonce,0,2147483647),...worldAt(now)})}return}if(me.last&&now-me.last<65)return;
+            const now=clock();if(m?.t==='time'){if(now-me.lastTime>=1000){me.lastTime=now;send(sock,{t:'world',nonce:integer(m.nonce,0,2147483647),...worldAt(now)})}return}if(me.last&&now-me.last<50)return;
             const data=sanitizeSnapshot(m);if(!data)return;me.last=now;
             me.snapshot={...data,id:me.id,n:me.name,color:me.color,seq:++me.seq,ts:now};
             broadcast(room,me.snapshot,me.id);

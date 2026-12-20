@@ -881,7 +881,7 @@ function loop(t){requestAnimationFrame(loop);const dt0=(t-last)/1000;if(dt0<1/S.
 // ================= ВЫБОР УСТРОЙСТВА И СЕНСОРНОЕ УПРАВЛЕНИЕ =================
 var DEV=localStorage.mwfDev||'';const PCHELP='WASD — движение, ЛКМ — огонь, ПКМ — прицел, E — взаимодействие, F — подобрать, H — помощь, B — строить, G — граната (T — тип), Tab — инвентарь, M — карта, J — задания, Красная зона на карте — вражеская точка: встаньте в круг, зачистите охрану и удерживайте. Мир — один большой сектор. В карте (M) ЛКМ или колёсико мыши ставит метку с расстоянием, ПКМ убирает. V — панель приказов отряду, X — отряд в точку у курсора, Z — разделить отряд, K — артудар ($300). В здания можно входить (дверь — с южной стороны). Военкор: F2 — фото, I — видео, F3 — личный архив, J — редакция и публикация репортажей. B, 0 — выбор дрона. B, L — станция защиты от FPV.';
 const MOBHELP='Левый стик — движение. Правый стик — прицел: потяните дальше — идёт огонь, короткий тап по правому стику — одиночный выстрел. Кнопки по бокам: ✋ взаимодействие, перезарядка, граната, смена оружия, подобрать, помощь раненому, ⚡ бег и присесть (переключатели). Вверху: пауза, карта, инвентарь, задания, ⋯ — остальные команды (отряд, строительство, дроны, авиаудар, рация). Тап по экрану ставит постройку или точку приказа. Союзникам можно писать приказы: «Говорить» → «возьми 3 солдат и едьте на блокпост», «возьми дрон».';
-function devSelect(from){if(!from){st='menu';pan='menu'}else pan='dev';const co=matchMedia('(pointer:coarse)').matches;
+function devSelect(from){if(!from){st='menu';pan='menu'}else pan='dev';const co=typeof matchMedia=='function'&&matchMedia('(pointer:coarse)').matches;
  open(`<h2>MODERN WARFARE: FRONTLINE</h2><p>Выберите устройство — от этого зависит управление:</p><button onclick="setDev('pc',${from?1:0})" style="width:46%;min-height:90px">🖥 Компьютер<br><small>клавиатура и мышь${co?'':' · рекомендуется'}</small></button><button onclick="setDev('mob',${from?1:0})" style="width:46%;min-height:90px">📱 Телефон / планшет<br><small>стики и кнопки на экране${co?' · рекомендуется':''}</small></button><p class="s">Выбор можно изменить в главном меню и в настройках.</p>`)}
 function setDev(v,from){DEV=v;localStorage.mwfDev=v;applyDev(true);if(v=='mob'){try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{});screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}if(from)settings();else menu()}
 function applyDev(ch){document.body.classList.toggle('mob',DEV=='mob');if(DEV!='mob'){TV.x=TV.y=0;keys[KB.sprint]=0;keys[KB.crouch]=0;keys[KB.prone]=0;md.r=0;const t=$('tc');if(t)t.style.display='none';return}
@@ -922,7 +922,7 @@ function tcBuild(){if($('tc'))return;const d=document.createElement('div');d.id=
  setInterval(()=>{const t=$('tc');if(!t||DEV!='mob')return;const play=!!P&&st=='play',vis=play||(!!P&&st=='pause');t.style.display=vis?'block':'none';t.classList.toggle('np',!!pan||!play);
   if(!play||pan){if(TV.x||TV.y){TV.x=TV.y=0}if(!pan||!play)md.l=0;if(tcSheetOpen){tcSheetOpen=0;tcRenderSheet()}}
   if(vis&&!pan){$('tcl').home();$('tcr').home()}tcMarks()},150)}
-document.addEventListener('gesturestart',e=>e.preventDefault());
+if(document.addEventListener)document.addEventListener('gesturestart',e=>e.preventDefault());
 function boot(){if(DEV){applyDev();menu()}else devSelect()}
 boot();requestAnimationFrame(loop);
 
