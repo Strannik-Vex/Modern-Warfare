@@ -53,7 +53,7 @@ if (location.protocol === "http:" || location.protocol === "https:") {
   function accept(m){if(!m||typeof m.id!=='number')return;if(m.active===0||m.active===false){peers.delete(m.id);return}if(!Number.isFinite(m.x)||!Number.isFinite(m.y))return;const now=Date.now(),prior=peers.get(m.id),sx=m.sx||0,sy=m.sy||0,reset=!prior||prior.sx!==sx||prior.sy!==sy;if(prior&&m.seq&&prior.seq&&m.seq<=prior.seq)return;const p={id:m.id,n:m.n||'Союзник',color:Number.isFinite(m.color)?m.color:m.id%palette.length,sx,sy,seq:m.seq,seen:now,player:track(prior?.player,m,now,reset,m.ts),squad:new Map(),vehicles:new Map()};for(const a of m.squad||[])if(Number.isFinite(a.x)&&Number.isFinite(a.y))p.squad.set(a.uid,track(prior?.squad.get(a.uid),a,now,reset,m.ts));for(const v of m.vehicles||[])if(Number.isFinite(v.x)&&Number.isFinite(v.y))p.vehicles.set(v.id,track(prior?.vehicles.get(v.id),v,now,reset,m.ts));peers.set(m.id,p)}
   function connect(){if(stopped)return;const proto=location.protocol==='https:'?'wss':'ws';ws=new WebSocket(`${proto}://${location.host}/ws?room=main`);ws.onopen=()=>{retry=1000;ws.send(JSON.stringify({t:'auth',token:MWF.tok()}))};ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.t==='hello'){myId=m.id;ready=true;syncWorld(m.world);lastTimeRequest=-Infinity;requestTime()}else if(m.t==='world'){if(m.nonce===timePending)syncWorld(m,(performance.now()-timeSent)/2)}else if(m.t==='s')accept(m);else if(m.t==='en')netEn(m);else if(m.t==='ev')netEv(m);else if(m.t==='l')peers.delete(m.id)};ws.onclose=e=>{ready=false;peers.clear();window.NETG=false;wasGuest=false;try{dropGhosts()}catch{}if(!stopped&&e.code!==4401)setTimeout(connect,retry=Math.min(retry*2,15000))};ws.onerror=()=>{};}
   connect();
-  setInterval(()=>{if(ready&&ws?.readyState===1&&ws.bufferedAmount<32768){try{ws.send(JSON.stringify(snapshot()));requestTime()}catch{}}},80);
+  setInterval(()=>{if(ready&&ws?.readyState===1&&ws.bufferedAmount<32768){try{ws.send(JSON.stringify(snapshot()));requestTime()}catch{}}},60);
   addEventListener('pagehide',()=>{stopped=true;ws?.close()});
   function eachPeer(fn,sameSector=true){const now=Date.now();for(const [id,p] of peers){if(now-p.seen>staleMs){peers.delete(id);continue}if(!sameSector||p.sx===SX&&p.sy===SY)fn(p,now)}}
   function drawWorld(vis,sh){eachPeer((p,now)=>{const vs=new Map();for(const [id,v] of p.vehicles){const a=poseAt(v,now);vs.set(id,a);if(!vis(a))continue;g.save();g.fillStyle=shadow(p);g.beginPath();g.ellipse(a.x+3,a.y+5,a.k==='fpv'?16:40,a.k==='fpv'?13:24,a.a,0,Math.PI*2);g.fill();g.restore();drawV({...a,sp:0,team:null})}
@@ -86,18 +86,18 @@ if (location.protocol === "http:" || location.protocol === "https:") {
   function inRange(x,y,pts){for(const q of pts)if(Math.abs(q.x-x)<1700&&Math.abs(q.y-y)<1700)return true;return false}
   function sendEn(){const ms=mates();if(!ms.length)return;const now=Date.now(),pts=[...ms.map(p=>poseAt(p.player,now))];if(!P.dead)pts.push(P);if(!pts.length)return;
     const e=[],v=[];
-    for(const o of A){if(o.t!=='e'||o.ghost||o.gone||(o.st==='d'&&bt-(o.dT||0)>8)||!inRange(o.x,o.y,pts))continue;if(e.length>=140)break;
-      e.push([o.uid,Math.round(o.x),Math.round(o.y),+(o.a||0).toFixed(2),Math.round(o.hp),o.st==='d'?2:o.st==='w'?1:0,o.k,o.w||'ar',+(o.ph||0).toFixed(2),(o.mvg?1:0)|(o.fl>0?2:0)|(o.off?4:0)|(o.raid?8:0),o.veh?vid(o.veh):0,o.col||'',o.pose||0])}
+    for(const o of A){if(o.t!=='e'||o.ghost||o.gone||(o.st==='d'&&bt-(o.dT||0)>8)||(!o.boss&&!inRange(o.x,o.y,pts)))continue;if(e.length>=140)break;
+      e.push([o.uid,Math.round(o.x),Math.round(o.y),+(o.a||0).toFixed(2),Math.round(o.hp),o.st==='d'?2:o.st==='w'?1:0,o.k,o.w||'ar',+(o.ph||0).toFixed(2),(o.mvg?1:0)|(o.fl>0?2:0)|(o.off?4:0)|(o.raid?8:0)|(o.boss?16:0),o.veh?vid(o.veh):0,o.col||'',o.pose||0])}
     for(const w of V){if(w.team!=='e'||w.ghost||w.hp<=0||!inRange(w.x,w.y,pts))continue;if(v.length>=30)break;v.push([vid(w),w.k,Math.round(w.x),Math.round(w.y),+(w.a||0).toFixed(2),+(w.tur||0).toFixed(2),Math.round(w.hp),w.max||100])}
     const m={t:'en',e,v};if(++enTick%10===0)m.own={...OWN};sendRaw(m)}
   function netEn(m){if(!wasGuest||m.id!==hostId()||m.sx!==SX||m.sy!==SY)return;const now=Date.now(),seen=new Set(),seenV=new Set();
     for(const a of m.v||[]){const [id,k,x,y,an,tur,hp,max]=a;if(!VHP[k])continue;seenV.add(id);let w=gV.get(id);
       if(!w){w=mkV(k,x,y);w.team='e';w.ghost=1;w.sh=99;w.gid=id;V.push(w);gV.set(id,w)}
-      w.tr=track(w.tr,{x,y,a:an,ph:0,mvg:false},now,false,m.ts);w.k=k;w.hp=hp;w.max=max;w.tur=tur}
+      w.tr=track(w.tr,{x,y,a:an,ph:0,mvg:false},now,false,m.ts);w.k=k;w.hp=hp;w.max=max;w.tur=tur;if(!V.includes(w))V.push(w)}
     for(const [id,w] of gV)if(!seenV.has(id)){gV.delete(id);const i=V.indexOf(w);if(i>=0)V.splice(i,1)}
     for(const a of m.e||[]){const [uid,x,y,an,hp,sc,k,w,ph,fl,ride,col,pose]=a;seen.add(uid);let e=gE.get(uid);
       if(!e){e=mkA('e',x,y,'',{uid,ghost:1,k:SPEC[k]?k:'assault',w:WPN[w]?w:'ar',col:col||'#4a4c46',mag:30});gE.set(uid,e)}
-      e.tr=track(e.tr,{x,y,a:an,ph,mvg:!!(fl&1)},now,false,m.ts);e.hp=hp;e.st=sc===2?'d':sc===1?'w':'';if(e.st==='d'&&!e.dT)e.dT=bt;e.pose=pose;e.off=fl&4?1:0;e.raid=fl&8?1:0;e.mvg=fl&1;if(fl&2)e.fl=.06;e.rideId=ride;e.w=WPN[w]?w:e.w}
+      e.tr=track(e.tr,{x,y,a:an,ph,mvg:!!(fl&1)},now,false,m.ts);e.hp=hp;e.st=sc===2?'d':sc===1?'w':'';if(e.st==='d'&&!e.dT)e.dT=bt;e.pose=pose;e.off=fl&4?1:0;e.raid=fl&8?1:0;e.boss=fl&16?1:0;if(e.boss)e.mhp=5000;if(!A.includes(e))A.push(e);e.mvg=fl&1;if(fl&2)e.fl=.06;e.rideId=ride;e.w=WPN[w]?w:e.w}
     for(const [u,e] of gE)if(!seen.has(u)){gE.delete(u);const i=A.indexOf(e);if(i>=0)A.splice(i,1)}
     if(m.own)for(const k of Object.keys(m.own))if(OWN[k]!==undefined&&OWN[k]!==m.own[k]&&bt-(ownLocal[k]||-99)>6){OWN[k]=m.own[k];if(CP)CP[k]=0}}
   function ghostStep(dt){const now=Date.now();
