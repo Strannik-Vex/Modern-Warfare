@@ -144,11 +144,88 @@ function mkA(t,x,y,id,o){const k=pick(Object.keys(SPEC).filter(k=>!SPEC[k].playe
  const a={uid:gid++,id,t,x,y,a:rr(0,6.28),hp:100,st:'',k:t=='c'?pick(['man','woman','elder','child']):k,w,mag:w?WPN[w].mag:0,ammo:60,cd:0,hx:x,hy:y,wx:x,wy:y,mode:'follow',ph:0,say:null,sayT:0,tk:0,tgt:null,rel:50,mood:70,trait:pick(TRAIT),ev:0,col:t=='e'?pick(['#4a4c46','#3d4440','#524a40','#444a52']):t=='c'?pick(['#7a4a3a','#3a5a7a','#8a8a6a','#6a3a5a']):sp.c,
   name:pick(NAMES),call:pick(CALL),pan:0,fl:0,hit:0,fear:0,req:t=='c'&&R()<.3?pick(['water','med']):''};
  if(t=='a'&&!id)a.mode='follow';if(t=='a'&&id)a.mode='hold';if(t=='c'){a.mode='';a.hp=60}if(t=='e')a.hp=70;if(o)Object.assign(a,o);A.push(a);return a}
-function say(e,txt){e.say=txt;e.sayT=4;if(e.t=='a')snd('beep',e.x,e.y)}
+function say(e,txt){e.say=txt;e.sayT=4;if(e.t=='a')snd('beep',e.x,e.y);if(e!==P&&e.hp>=10&&e.st!='d'&&bt-(e.vT||-99)>2){e.vT=bt;speak(e,txt,0)}}
+// ===== Голоса: озвучка реплик (SpeechSynthesis) и крики раненых. Раненый с hp<10 молчит. =====
+const SCR=['А-а-а-а-а!','Аргх, сука!','Блядь, меня ранило!','Ёб твою мать!','А-а, нога, сука!','Пиздец, как больно!','БЛЯ, меня задело!','Ах ты мразь!','Сука, больно!','Нахуй! А-а-а!','Ёбаный в рот, я ранен!','Блять, блять, блять!'];
+const CRY=['Медик, блядь!','Помогите, сука!','Не бросайте, пожалуйста!','Блядь, кровь идёт!','Кто-нибудь, помогите!','Мне пиздец, помогите!'];
+const SCC=['А-а-а-а!','Помогите!','Не стреляйте!','Больно, больно!'];
+let VOI=null;
+function voices(){try{if(!VOI||!VOI.length)VOI=speechSynthesis.getVoices().filter(v=>/^ru/i.test(v.lang))}catch(_){}return VOI||[]}
+function speak(e,txt,loud){if(window.VOICE_OFF||typeof speechSynthesis==='undefined'||typeof SpeechSynthesisUtterance==='undefined'||!e)return;try{const d=Math.hypot(e.x-P.x,e.y-P.y);if(d>(loud?900:650))return;const sp=speechSynthesis;if(sp.speaking&&!loud)return;if(sp.speaking)sp.cancel();
+ const u=new SpeechSynthesisUtterance(txt),vs=voices(),h=Math.abs(e.uid|0),fem=e.k=='woman'||e.k=='child';u.lang='ru-RU';if(vs.length)u.voice=vs[h%vs.length];
+ u.pitch=Math.min(2,(loud?1.15:.8)+(h%5)*.07+(fem?.4:0));u.rate=loud?1.35:1.05;u.volume=cl(1-d/900,.15,1);sp.speak(u)}catch(_){}}
+function screamSnd(x,y,f0){if(!AC)return;try{const d=Math.hypot(x-P.x,y-P.y),v=cl(1-d/1000,0,1);if(v<=.03)return;const t=AC.currentTime,len=.55+R()*.4;f0=f0||380+R()*160;
+ const g=AC.createGain(),f1=AC.createBiquadFilter(),f2=AC.createBiquadFilter(),lfo=AC.createOscillator(),lg=AC.createGain();f1.type=f2.type='bandpass';f1.frequency.value=900;f1.Q.value=6;f2.frequency.value=2600;f2.Q.value=8;
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.22,t+.04);g.gain.exponentialRampToValueAtTime(.001,t+len);f1.connect(g);f2.connect(g);g.connect(AC.destination);
+ lfo.frequency.value=6+R()*2;lg.gain.value=f0*.04;lfo.connect(lg);lfo.start(t);lfo.stop(t+len);
+ for(const [ty,k,f] of [['sawtooth',1,f1],['square',1.01,f2]]){const o=AC.createOscillator();o.type=ty;o.frequency.setValueAtTime(f0*k,t);o.frequency.linearRampToValueAtTime(f0*k*1.9,t+len*.25);o.frequency.exponentialRampToValueAtTime(f0*k*1.2,t+len);lg.connect(o.frequency);o.connect(f);o.start(t);o.stop(t+len)}
+ if(NB){const n=AC.createBufferSource(),nf=AC.createBiquadFilter(),ng=AC.createGain();n.buffer=NB;n.loop=true;nf.type='bandpass';nf.frequency.value=1800;ng.gain.value=.35;n.connect(nf);nf.connect(ng);ng.connect(g);n.start(t);n.stop(t+len)}}catch(_){}}
+function scream(e,d,force){if(!e||e===P||e.st=='d'||!(e.hp>=10))return;if(bt-(e.vT||-99)<(force?1:2.2))return;if(!force&&R()>.6)return;e.vT=bt;
+ const civ=e.t=='c',ph=civ?pick(SCC):pick(force&&e.st=='w'&&R()<.5?CRY:SCR);e.say=ph;e.sayT=2.5;screamSnd(e.x,e.y,(civ||e.k=='woman')?620:0);setTimeout(()=>speak(e,ph,1),180)}
+// ===== Гражданские профессии, медики, оттаскивание раненых, кладбища за базами =====
+const JN={cmed:'Медик',hearse:'Труповоз',mech:'Механик',water:'Водонос',ammo:'Оружейник'},JC={hearse:120,mech:200,water:80,ammo:150},JD={hearse:'собирает трупы на поле боя и хоронит за базой',mech:'чинит и заправляет технику рядом',water:'ходит за вами и приносит воду',ammo:'ходит за вами и пополняет патроны'},JCOL={cmed:'#e9ecea',hearse:'#4a4440',mech:'#a8742c',water:'#3f7fa6',ammo:'#6f6f3a'};
+let CEM=[],jobT=0;
+function initCem(){CEM=[{x:POI.base[0]*T,y:(POI.base[1]+POI.base[2]+3)*T,n:0,t:'a'},{x:POI.ebase[0]*T,y:(POI.ebase[1]-POI.ebase[2]-3)*T,n:0,t:'e'}];jobT=0}
+initCem();
+function freePt(x,y){for(let k=0;k<14;k++){const px=x+(k?rr(-70,70):0),py=y+(k?rr(-70,70):0);if(!blocked(px,py,12))return{x:px,y:py}}return{x,y}}
+function mkJob(job,x,y,hired){const q=freePt(x,y),e=mkA('c',q.x,q.y,'',{job,req:'',hired:hired?1:0,col:JCOL[job]});e.k=pick(['man','woman','man']);e.hp=job=='cmed'?80:60;return e}
+function ensureJobs(dt){jobT-=dt;if(jobT>0)return;jobT=20;const live=(j,h)=>A.filter(o=>o.t=='c'&&o.job==j&&o.st!='d'&&!o.gone&&(h===undefined||!!o.hired==h)).length;
+ for(let i=live('cmed');i<2;i++)mkJob('cmed',POI.med[0]*T+rr(-120,120),POI.med[1]*T+rr(60,160));
+ const bx=POI.base[0]*T,by=POI.base[1]*T;for(const j of['hearse','mech','water','ammo'])if(!live(j,false)&&live(j)<3)mkJob(j,bx+rr(-160,160),by+rr(40,160))}
+function corFree(c){return c.st=='d'&&!c.gone&&(!c.hb||c.hb.cor!==c||c.hb.st!=''||c.hb.gone)}
+function findCor(e,r,side){let b=null,bd=r;for(const o of A)if(o!==e&&corFree(o)&&(!side||o.t==side)){const d=dist(e,o);if(d<bd){bd=d;b=o}}return b}
+function nearCem(e,side){let b=null,bd=1e9;for(const q of CEM){if(side&&q.t!=side)continue;const d=dist(e,q);if(d<bd){bd=d;b=q}}return b}
+function bury(c,q){c.gone=1;c.hb=null;if(c.id)spawnDead.add(c.id);q.n++;if(c.t!='e')rep+=1}
+function carryCor(e,dt,side,sp){const c=e.cor;if(!c)return false;if(!(c.st=='d'&&!c.gone&&c.hb===e)||e.st!=''){e.cor=null;if(c.hb===e)c.hb=null;return false}
+ const q=nearCem(e,side);c.x=e.x-Math.cos(e.a)*18;c.y=e.y-Math.sin(e.a)*18;
+ if(dist(e,q)<45){bury(c,q);e.cor=null;if(e.t=='c')say(e,'Похоронил.');return true}stepTo(e,q.x,q.y,sp,dt);return true}
+function grabCor(e,c){c.hb=e;e.cor=c}
+// Военные (обе стороны): в относительной безопасности оттаскивают своих раненых и хоронят своих погибших на кладбище за базой.
+// Военный медик только ставит раненого на ноги (hp 28 — дальше сам идёт к медпункту), остальные тащат до медпункта (враги — к своей базе).
+function crewWork(e,dt,sp,onlyBury){if(e.st!=''||e.veh||e.stun>0)return false;const side=e.t,al=side=='a',home=al?POI.med:POI.ebase;
+ if(carryCor(e,dt,side,sp*.6))return true;
+ if(!onlyBury){
+  if(e.drag){const w=e.drag;if(w.st!='w'||w.dragBy!=e){e.drag=null;return false}const hx=home[0]*T,hy=home[1]*T;
+   if(dist(e,{x:hx,y:hy})<home[2]*T*.7){w.dragBy=null;w.bl=0;e.drag=null;say(e,'Держись, сейчас медик подойдёт.');return true}stepTo(e,hx,hy,58,dt);return true}
+  e.cwT=(e.cwT||0)-dt;if(e.cwT<=0){e.cwT=1.2;e.cwF=A.find(o=>o.t==side&&o.st=='w'&&!o.dragBy&&o!==e&&dist(o,e)<(e.mode=='follow'?260:380))}
+  const w=e.cwF;if(w&&w.st=='w'&&!w.dragBy){if(dist(w,e)>28){stepTo(e,w.x,w.y,sp*1.2,dt);return true}
+   if(e.k=='medic'){e.hlT=(e.hlT||0)+dt;if(e.hlT>3){e.hlT=0;w.st='';w.hp=28;w.bl=0;say(e,pick(['Держись, брат.','Дыши, живой.','Перевязал, вставай.','Готов, держись.']))}return true}
+   w.dragBy=e;e.drag=w;say(e,pick(['Тащу раненого!','Прикрой, вытаскиваю!']));return true}else e.cwF=null}
+ e.cbT=(e.cbT||0)-dt;if(e.cbT<=0){e.cbT=2.5;if(!e.cwC||!corFree(e.cwC)){e.cwC=findCor(e,e.mode=='follow'?220:420,side);if(e.cwC&&R()<.5)e.cwC=null}}
+ const c=e.cwC;if(c&&corFree(c)){if(dist(c,e)>26){stepTo(e,c.x,c.y,sp,dt);return true}grabCor(e,c);e.cwC=null;say(e,'Погибшего — на кладбище.');return true}e.cwC=null;return false}
+// Гражданские профессии. Медики лечат полностью (бесплатно); остальных можно нанять (E).
+function jobWork(e,dt){const j=e.job;if(!j)return false;
+ if(j=='cmed'){e.jT=(e.jT||0)-dt;
+  if(e.jT<=0){e.jT=1;let b=null,bd=700;for(const o of A){if(o.t!='a'||o.gone||o.st=='d'||o.st=='c'||o.veh)continue;if(!(o.st=='w'||(o.hp<60&&!o.tgt)))continue;const d=dist(o,e);if(d<bd){bd=d;b=o}}
+   if(!b&&!P.dead&&!P.veh&&P.hp<60&&dist(P,e)<500)b=P;e.jTg=b}
+  const o=e.jTg;if(o&&!o.gone&&o.st!='d'&&o.st!='c'&&(o==P?P.hp<100:(o.st=='w'||o.hp<100))){
+   if(dist(o,e)>28){stepTo(e,o.x,o.y,125,dt);e.hT=0;return true}
+   e.hT=(e.hT||0)+dt;if(e.hT>=3){e.hT=0;e.jTg=null;o.hp=100;o.bl=0;if(o!=P){o.st='';o.dragBy=null;o.mood=Math.min(100,o.mood+10)}rep+=1;say(e,pick(['Держись, брат.','Готов, держись.']));note('Гражданский медик вылечил: '+(o==P?'вас':o.call))}return true}
+  const hx=POI.med[0]*T,hy=POI.med[1]*T;if(dist(e,{x:hx,y:hy})>420){stepTo(e,hx,hy+100,90,dt);return true}
+  if(R()<.01){e.wx=hx+rr(-160,160);e.wy=hy+rr(40,200)}if(Math.hypot(e.wx-e.x,e.wy-e.y)>10)stepTo(e,e.wx,e.wy,40,dt);return true}
+ if(!e.hired)return false;
+ if(j=='hearse'){if(carryCor(e,dt,null,70))return true;e.jT=(e.jT||0)-dt;if(e.jT<=0){e.jT=2;e.jC=findCor(e,900,null)}
+  const c=e.jC;if(c&&corFree(c)){if(dist(c,e)>26){stepTo(e,c.x,c.y,100,dt);return true}grabCor(e,c);e.jC=null;say(e,'Забираю тело.');return true}e.jC=null;return false}
+ if(j=='mech'){e.jT=(e.jT||0)-dt;if(e.jT<=0){e.jT=2;e.jV=V.find(v=>v.team!='e'&&v.k!='fpv'&&v.hp>0&&(v.hp<(v.max||v.hp)*.95||v.fuel<60)&&dist(v,e)<800)}
+  const v=e.jV;if(v){if(dist(v,e)>60){stepTo(e,v.x,v.y,100,dt);e.rT=0;return true}e.rT=(e.rT||0)+dt;if(e.rT>=4){e.rT=0;const m=v.max||v.hp;v.hp=Math.min(m,v.hp+m*.5);v.fuel=Math.min(100,v.fuel+50);if(v.hp>=m*.95&&v.fuel>=60)e.jV=null;say(e,'Починил.')}return true}return false}
+ if(j=='water'||j=='ammo'){if(P.dead)return false;if(dist(e,P)>90)stepTo(e,P.x,P.y,dist(e,P)>260?135:95,dt);e.jT=(e.jT||45)-dt;
+  if(e.jT<=0&&dist(e,P)<200){e.jT=j=='water'?45:60;if(j=='water'){if(P.water<5){P.water++;say(e,'Держите воду.')}}else{const w=P.w[P.cur];if(w&&P.res[w]!=null&&P.res[w]<WPN[w].mag*6){P.res[w]+=WPN[w].mag;say(e,'Держите патроны.')}}}return true}
+ return false}
+function jobTip(e){return e.job=='cmed'?'[E] Гражданский медик — лечит бесплатно':e.hired?'[E] '+JN[e.job]+' — работает на вас':'[E] Нанять: '+JN[e.job]+' — $'+JC[e.job]+' ('+JD[e.job]+')'}
+function jobTalk(e){
+ if(e.job=='cmed'){if(P.hp<100){P.hp=100;P.bl=0;say(e,'Готов, держись.');note('Гражданский медик вылечил вас')}else say(e,pick(['Несите раненых к медпункту.','Я вылечу всех, кого приведут.']));return}
+ if(!e.hired){const c=JC[e.job];if(P.money<c){say(e,'Мои услуги — $'+c+'.');return note('Нужно $'+c+': '+JN[e.job]+' ('+JD[e.job]+')')}P.money-=c;e.hired=1;e.mode='';say(e,pick(['Приступаю.','Договорились.']));return note(JN[e.job]+' нанят за $'+c+': '+JD[e.job])}
+ say(e,pick(['Работаю.','Всё под контролем.']))}
+function jobTag(e){const j=e.job,t=JN[j]+(j=='cmed'?'':e.hired?' ✔':' $'+JC[j]);g.save();g.textAlign='center';g.font='bold 10px Consolas';const w=g.measureText(t).width+8;
+ g.fillStyle='rgba(15,20,12,.7)';g.fillRect(e.x-w/2,e.y-42,w,13);g.fillStyle=j=='cmed'?'#ff8a8a':e.hired?'#9be07a':'#ffe89a';g.fillText(t,e.x,e.y-32);
+ if(j=='cmed'){g.fillStyle='#d42';g.fillRect(e.x-1.5,e.y-26,3,9);g.fillRect(e.x-4.5,e.y-23,9,3)}g.restore()}
+function drawCem(q){g.save();g.translate(q.x,q.y);g.fillStyle='#5b4a33';g.fillRect(-110,-50,220,100);g.fillStyle='#6e5a3c';g.fillRect(-104,-44,208,88);g.strokeStyle='#3a3226';g.lineWidth=3;g.strokeRect(-110,-50,220,100);
+ g.strokeStyle='#cfc2a0';g.lineWidth=2;const n=Math.min(q.n,40);for(let i=0;i<n;i++){const x=-90+(i%10)*20,y=-26+(i/10|0)*20;g.beginPath();g.moveTo(x,y);g.lineTo(x,y-12);g.moveTo(x-5,y-8);g.lineTo(x+5,y-8);g.stroke()}
+ g.fillStyle='#e8dcb4';g.font='bold 12px Consolas';g.textAlign='center';g.fillText('Кладбище'+(q.n?' ('+q.n+')':''),0,-56);g.restore()}
 function note(t){NF.unshift({t,l:7});if(NF.length>6)NF.pop()}
 function newGame(sk){pressStopRecording();Object.assign(LAB,{cap:0,dead:0,cp:0,g:0,bt:0,sm:0,found:0});P={x:POI.base[0]*T,y:POI.base[1]*T+90,a:0,hp:100,st:100,bl:0,pose:0,spec:sk,w:SPEC[sk].w.slice(),mag:{},res:{},cur:0,gr:{frag:SPEC[sk].gr,smoke:1,flash:1},gt:'frag',med:SPEC[sk].med,mat:SPEC[sk].mat,water:1,fuel:0,rl:0,cd:0,heat:0,veh:null,carry:null,dead:0,ph:0,fl:0,kills:0,money:500,stock:{tur:0,mine:0,fpv:0,fpvn:0,fpvr:0,jam:0}};
  if(sk==='press')pressState();for(const w of P.w){P.mag[w]=WPN[w].mag;P.res[w]=Math.round(WPN[w].mag*(w=='pst'?3:4)*(SPEC[sk].ammo||1))}
- A=[];V=[];TU=[];MN=[];PITS=[];GRV=[];AIR=[];REIN=[];VANCD=0;brot=0;dtype=0;reconMarks=[];wv={t:40,n:0};SHOPS.length=0;SHOPS.push({x:POI.base[0]*T-90,y:POI.base[1]*T+60},{x:POI.med[0]*T-70,y:POI.med[1]*T+60});BL=[];PT=[];GR=[];SM=[];CR=[];NF=[];chunks.clear();SEC=0;SX=0;SY=0;SECS.clear();resetOwn();dug.clear();spawnDead.clear();bhp.clear();built.length=0;ctrl={chk:0};rep=0;clock=8;cnt={kill:0,evac:0,resc:0,build:0,sup:0};QL=[];
+ A=[];V=[];TU=[];MN=[];PITS=[];GRV=[];initCem();AIR=[];REIN=[];VANCD=0;brot=0;dtype=0;reconMarks=[];wv={t:40,n:0};SHOPS.length=0;SHOPS.push({x:POI.base[0]*T-90,y:POI.base[1]*T+60},{x:POI.med[0]*T-70,y:POI.med[1]*T+60});BL=[];PT=[];GR=[];SM=[];CR=[];NF=[];chunks.clear();SEC=0;SX=0;SY=0;SECS.clear();resetOwn();dug.clear();spawnDead.clear();bhp.clear();built.length=0;ctrl={chk:0};rep=0;clock=8;cnt={kill:0,evac:0,resc:0,build:0,sup:0};QL=[];
  ALD.forEach((d,i)=>{const sp=SPEC[d[1]];mkA('a',P.x-120+i*45,P.y+50,'',{call:d[0],k:d[1],w:sp.w[0],mag:WPN[sp.w[0]].mag,col:sp.c,uid:gid++,mode:i<3?'follow':'hold'})});
  V.push(mkV('jeep',POI.base[0]*T+170,POI.base[1]*T+60),mkV('amb',POI.med[0]*T+90,POI.med[1]*T+20),mkV('jeep',POI.town[0]*T,POI.town[1]*T+160),mkV('truck',POI.base[0]*T+240,POI.base[1]*T+60),mkV('apc',POI.base[0]*T+320,POI.base[1]*T+60),mkV('tank',POI.base[0]*T+400,POI.base[1]*T+60),mkV('fpv',POI.base[0]*T+60,POI.base[1]*T+130),mkV('fpv',POI.base[0]*T+90,POI.base[1]*T+130));
  BD=[];WPT=null;spT=45;evSp=15;thD=[];for(let i=0;i<3;i++)spawnEV(1);addQ('evac');addQ('resc');addQ('kill');addQ('build');addQ('sup');addQ('cap');cam.x=P.x;cam.y=P.y;st='play';T0=performance.now();note('Задание: выберите цель в журнале (J). Мир открыт.');note('Деньги — за убийство врагов. Автомат снабжения у базы (E).');note('Здания можно входить (дверь с юга). V — приказы отряду, K — артудар.')}
@@ -216,8 +293,8 @@ function qprog(id,n=1){for(const q of QL)if(q.id==id&&q.got<q.need){q.got+=n;if(
 function part(x,y,vx,vy,l,c,s){if(!S.part||PT.length>GF[S.gfx].p)return;PT.push({x,y,vx,vy,l,m:l,c,s})}
 function bullet(x,y,a,w,t,o){if(window.MWFNet&&(t=='p'||t=='e'))MWFNet.shot(x,y,a,w,t);if(wallAhead(x,y,a)){part(x+Math.cos(a)*10,y+Math.sin(a)*10,0,0,.1,'#b9a97a',3);return}for(let i=0;i<w.pel;i++){const an=a+(R()-.5)*2*w.sp;BL.push({x:x+Math.cos(an)*18,y:y+Math.sin(an)*18,vx:Math.cos(an)*w.spd,vy:Math.sin(an)*w.spd,l:w.rng/w.spd,d:w.dmg,t,o})}
  part(x+Math.cos(a)*24,y+Math.sin(a)*24,0,0,.06,'#ffd05a',7);snd('shot',x,y);shot={x,y,t:bt,team:t}}
-function hurt(e,d,src){if(e.st=='d')return;if(e==P&&GODM)return;if(e.ghost){window.MWFNet?.hit(e,d);e.hit=.15;if(d>4)blood(e.x+rr(-6,6),e.y+rr(-6,6),rr(2,4.5));part(e.x,e.y,rr(-40,40),rr(-40,40),.4,'#8a1a1a',3);return}e.hit=.15;if(e==P&&tile(P.x/T|0,P.y/T|0)==4)d*=.45;e.hp-=d;if(d>4)blood(e.x+rr(-6,6),e.y+rr(-6,6),rr(2,4.5));if(e.hp<=0)blood(e.x,e.y,rr(9,14));part(e.x,e.y,rr(-40,40),rr(-40,40),.4,'#8a1a1a',3);
- if(e==P){if(d>5&&R()<.4)P.bl=1;shake=6;if(e.hp<=0&&!P.dead)die()}else if(e.hp<=0){if(((e.t!='e'&&R()<.6)||(e.t=='e'&&!e.veh&&!e.off&&!e.boss&&R()<.35))&&e.st!='w'){e.hp=12;e.st='w';e.bl=1;if(e.t!='e')note((e.t=='a'?e.call:'Гражданский')+' ранен!');else{e.dragBy=null;say(e,pick(['Я ранен!','Меня зацепило!','Помогите!']))}}else{e.st='d';e.dT=bt;e.clean=e.t!='a'&&R()<.7;if(e.t=='e'){cnt.kill++;qprog('kill');{const m=e.boss?5000:e.off?1000:e.raid?90:60;if(e.boss){LAB.dead=1;note('★ Монстр повержен! Ночь отступает (+$5000)')}if(e.off)note('★ Вражеский офицер ликвидирован: +$1000');if(e.lastBy&&window.MWFNet?.reward(e.lastBy,m,e)){}else{P.money+=m;P.mf=(P.mf||0)+m;P.mfT=2.5}}if(src==P||src=='p')P.kills++;if(R()<.22)chunk(Math.floor(e.x/CS),Math.floor(e.y/CS)).o.push({t:'l',x:e.x,y:e.y,k:pick(['ammo','med','gren','cash','cash']),n:1})}else{note((e.t=='a'?e.call:'Гражданский')+' погиб');if(e.t=='c')rep-=3;else A.forEach(o=>{if(o.t=='a')o.mood=Math.max(0,o.mood-8)})}
+function hurt(e,d,src){if(e.st=='d')return;if(e==P&&GODM)return;if(e.ghost){window.MWFNet?.hit(e,d);e.hit=.15;scream(e);if(d>4)blood(e.x+rr(-6,6),e.y+rr(-6,6),rr(2,4.5));part(e.x,e.y,rr(-40,40),rr(-40,40),.4,'#8a1a1a',3);return}e.hit=.15;if(e==P&&tile(P.x/T|0,P.y/T|0)==4)d*=.45;e.hp-=d;if(e!=P&&d>=2)scream(e);if(d>4)blood(e.x+rr(-6,6),e.y+rr(-6,6),rr(2,4.5));if(e.hp<=0)blood(e.x,e.y,rr(9,14));part(e.x,e.y,rr(-40,40),rr(-40,40),.4,'#8a1a1a',3);
+ if(e==P){if(d>5&&R()<.4)P.bl=1;shake=6;if(e.hp<=0&&!P.dead)die()}else if(e.hp<=0){if(((e.t!='e'&&R()<.8)||(e.t=='e'&&!e.veh&&!e.off&&!e.boss&&R()<.6))&&e.st!='w'){e.hp=12;e.st='w';e.bl=1;scream(e,0,1);if(e.t!='e')note((e.t=='a'?e.call:'Гражданский')+' ранен!');else{e.dragBy=null;say(e,pick(['Я ранен!','Меня зацепило!','Помогите!']))}}else{e.st='d';e.dT=bt;e.clean=e.t!='a'&&R()<.7;if(e.t=='e'){cnt.kill++;qprog('kill');{const m=e.boss?5000:e.off?1000:e.raid?90:60;if(e.boss){LAB.dead=1;note('★ Монстр повержен! Ночь отступает (+$5000)')}if(e.off)note('★ Вражеский офицер ликвидирован: +$1000');if(e.lastBy&&window.MWFNet?.reward(e.lastBy,m,e)){}else{P.money+=m;P.mf=(P.mf||0)+m;P.mfT=2.5}}if(src==P||src=='p')P.kills++;if(R()<.22)chunk(Math.floor(e.x/CS),Math.floor(e.y/CS)).o.push({t:'l',x:e.x,y:e.y,k:pick(['ammo','med','gren','cash','cash']),n:1})}else{note((e.t=='a'?e.call:'Гражданский')+' погиб');if(e.t=='c')rep-=3;else A.forEach(o=>{if(o.t=='a')o.mood=Math.max(0,o.mood-8)})}
   if(e.id)spawnDead.add(e.id)}}}
 function boom(x,y,r,d,own){const ff=NETBM;if(!ff&&window.MWFNet)MWFNet.boom(x,y,r,d,own);snd('boom',x,y);shake=Math.max(shake,12);shot={x,y,t:bt,team:own};CR.push({x,y,r:r*.35});if(CR.length>150)CR.shift();
  for(let i=0;i<(S.part?18:4);i++){const a=R()*6.28,s=rr(30,200);part(x,y,Math.cos(a)*s,Math.sin(a)*s,rr(.5,1.4),pick(['#ffa030','#555','#777','#3a3a3a']),rr(4,10))}
@@ -235,7 +312,7 @@ function turn(e,a,k){let d=a-e.a;d=Math.atan2(Math.sin(d),Math.cos(d));e.a+=d*Ma
 function fire(e,tg,sk){const w=wp(e);if(e.cd>0||e.mag<=0||e.fl>0)return;e.cd=w.rate*(e.t=='e'?1.8:1.3)+R()*.15;e.mag--;const a=Math.atan2(tg.y-e.y,tg.x-e.x)+(tg.k=='fpv'&&R()<.55?(R()<.5?1:-1)*rr(.1,.3):0);bullet(e.x,e.y,a,{...w,sp:w.sp+sk,pel:w.pel},e.t=='e'?'e':'p',e);e.fl=.05;
  if(e.mag<=0){e.fl=0;e.rl=2}}
 function think(e,dt){if(e.ghost||e.st=='d')return;trail(e,dt);e.cd-=dt;e.fl-=dt;e.hit-=dt;e.sayT-=dt;e.mvg=0;if(e.veh){e.x=e.veh.x;e.y=e.veh.y;return}if(e.stun>0){e.stun-=dt;return}
- if(e.st=='w'&&e.t=='e'&&e.dragBy){const d=e.dragBy;if(d.st!=''||d.drag!=e||d.hp<=0)e.dragBy=null;else{e.x=d.x-Math.cos(d.a)*20;e.y=d.y-Math.sin(d.a)*20;e.bl=0;return}}
+ if(e.st=='w'&&(e.t=='e'||e.t=='a')&&e.dragBy){const d=e.dragBy;if(d.st!=''||d.drag!=e||d.hp<=0)e.dragBy=null;else{e.x=d.x-Math.cos(d.a)*20;e.y=d.y-Math.sin(d.a)*20;e.bl=0;return}}
  if(e.st=='c'){e.x=P.x-Math.cos(P.a)*22;e.y=P.y-Math.sin(P.a)*22;return}
  if(e.st=='w'){e.hp-=(e.bl?.35:0)*dt;if(e.hp<=0){e.hp=0;e.st='d';e.dT=bt;e.clean=e.t!='a'&&R()<.7;if(e.id)spawnDead.add(e.id)}return}
  if(e.rl>0){e.rl-=dt;if(e.rl<=0){e.mag=wp(e).mag;if(e.t=='a')e.ammo-=e.mag}}
@@ -248,7 +325,8 @@ function think(e,dt){if(e.ghost||e.st=='d')return;trail(e,dt);e.cd-=dt;e.fl-=dt;
  const sp=e.t=='e'?85:115,tg=e.tgt;
  if(e.t=='c'){const sh=bt-shot.t<5&&Math.hypot(shot.x-e.x,shot.y-e.y)<550;if(sh)e.pan=6;
   if(e.pan>0){e.pan-=dt;const a=Math.atan2(e.y-shot.y,e.x-shot.x);stepTo(e,e.x+Math.cos(a)*100,e.y+Math.sin(a)*100,125,dt);return}
-  if(e.mode=='follow'){if(dist(e,P)>55)stepTo(e,P.x,P.y,dist(e,P)>200?135:95,dt)}
+  if(e.job&&jobWork(e,dt))return;
+   if(e.mode=='follow'){if(dist(e,P)>55)stepTo(e,P.x,P.y,dist(e,P)>200?135:95,dt)}
   else{if(R()<.01)e.wx=e.hx+rr(-100,100),e.wy=e.hy+rr(-100,100);if(Math.hypot(e.wx-e.x,e.wy-e.y)>10)stepTo(e,e.wx,e.wy,40,dt)}
   if(e.req&&dist(e,P)<250&&e.sayT<=0&&R()<.01)say(e,e.req=='water'?'Воды... кто-нибудь, воды!':'Нужны лекарства!');
   if(zone(e.x/T|0,e.y/T|0)=='med'&&e.mode=='follow'){e.st='d';e.gone=1;cnt.evac++;rep+=3;qprog('evac');note('Гражданский эвакуирован');}return}
@@ -256,6 +334,7 @@ function think(e,dt){if(e.ghost||e.st=='d')return;trail(e,dt);e.cd-=dt;e.fl-=dt;
   if(zone(e.x/T|0,e.y/T|0)=='base'){e.ammo=Math.max(e.ammo,60)}
   if(tg&&!lowhp){turn(e,Math.atan2(tg.y-e.y,tg.x-e.x),dt*10);if(dist(e,tg)<wp(e).rng&&e.ammo>0&&(SQ.roe=='free'||e.hit>-3))fire(e,tg,.05+(e.mvg?.04:0));if(e.mag<=0&&e.rl<=0&&e.ammo>0)e.rl=2;if(e.mode=='follow'&&dist(e,P)>200)stepTo(e,P.x,P.y,sp,dt);else if(e.hp<55){const cv=cover(e,tg);if(cv)stepTo(e,cv.x,cv.y,sp,dt)}else if(e.mode=='follow'&&dist(e,tg)>260)stepTo(e,tg.x,tg.y,sp*.7,dt);else if(e.mode=='follow'||dist(e,{x:e.hx,y:e.hy})<90)strafe(e,tg,dt,sp);if(R()<.002)say(e,'Контакт! '+dir8(tg.x-e.x,tg.y-e.y));return}
   if(lowhp){stepTo(e,POI.med[0]*T,POI.med[1]*T,sp*1.2,dt);if(R()<.01)say(e,'Я ранен, отхожу!');return}
+  if(crewWork(e,dt,sp))return;
   if(e.mode=='follow'){const d=dist(e,P);if(d>85)stepTo(e,P.x+Math.cos(e.uid)*50,P.y+Math.sin(e.uid)*50,d>250?sp*1.4:sp,dt)}
   else{if(e.via&&Math.hypot(e.vx-e.x,e.vy-e.y)<45)e.via=0;const tx=e.via?e.vx:e.hx,ty=e.via?e.vy:e.hy;if(Math.hypot(tx-e.x,ty-e.y)>25)stepTo(e,tx,ty,sp*.8,dt)}
   if(e.k=='medic'){const w=A.find(o=>o.st=='w'&&dist(o,e)<280);if(w){if(dist(w,e)>30)stepTo(e,w.x,w.y,sp,dt);else{w.bl=0;w.hp=Math.min(60,w.hp+8*dt);if(w.hp>=40){w.st='';say(e,'Готов, держись.')}}}}
@@ -272,10 +351,11 @@ function think(e,dt){if(e.ghost||e.st=='d')return;trail(e,dt);e.cd-=dt;e.fl-=dt;
   if(e.hp>=25||R()<.5){if(d<w.rng*.9)fire(e,tg,.06+(e.mvg?.05:0))}if(e.mag<=0&&e.rl<=0)e.rl=2.5;
   if(d>90&&d<260&&(e.gcd=(e.gcd||6)-dt)<0){e.gcd=rr(10,18);GR.push({x:e.x,y:e.y,vx:(tg.x-e.x)*.9,vy:(tg.y-e.y)*.9,f:2,ty:'frag',own:'e'})}return}
  e.seen=0;e.fkA=null;e.fkDone=0;e.fkT=0;
- if(e.t=='e'&&!e.veh){if(e.drag){const w=e.drag;if(w.st!='w'||w.dragBy!=e)e.drag=null;else{e.dgT=(e.dgT||0)-dt;if(e.dgT<=0){e.dgT=1;const th=nearThreat(e);e.dgA=th?Math.atan2(e.y-th.y,e.x-th.x):e.a}e.dgS=(e.dgS||0)+dt;stepTo(e,e.x+Math.cos(e.dgA)*100,e.y+Math.sin(e.dgA)*100,58,dt);
-   if(e.dgS>9){w.dragBy=null;w.st='';w.hp=40;w.bl=0;e.drag=null;e.dgS=0;say(e,pick(['Держись, брат.','Дыши, живой.','Перевязал, вставай.']))}return}}
+ if(e.t=='e'&&!e.veh){if(e.drag){const w=e.drag;if(w.st!='w'||w.dragBy!=e)e.drag=null;else{e.dgT=(e.dgT||0)-dt;if(e.dgT<=0){e.dgT=1;const th=nearThreat(e);e.dgA=th&&dist(e,th)<700?Math.atan2(e.y-th.y,e.x-th.x):Math.atan2(POI.ebase[1]*T-e.y,POI.ebase[0]*T-e.x)}e.dgS=(e.dgS||0)+dt;stepTo(e,e.x+Math.cos(e.dgA)*100,e.y+Math.sin(e.dgA)*100,58,dt);
+   if(e.dgS>9||zone(e.x/T|0,e.y/T|0)=='ebase'){w.dragBy=null;w.st='';w.hp=zone(e.x/T|0,e.y/T|0)=='ebase'?70:40;w.bl=0;e.drag=null;e.dgS=0;say(e,pick(['Держись, брат.','Дыши, живой.','Перевязал, вставай.']))}return}}
   else{e.dwT=(e.dwT||0)-dt;if(e.dwT<=0){e.dwT=1.2;e.dwF=A.find(o=>o.t=='e'&&o.st=='w'&&!o.dragBy&&dist(o,e)<380)}const w=e.dwF;if(w&&w.st=='w'&&!w.dragBy){if(dist(w,e)>28)stepTo(e,w.x,w.y,sp*1.2,dt);else{w.dragBy=e;e.drag=w;e.dgS=0;e.dgT=0;say(e,pick(['Тащу раненого!','Прикрой, вытаскиваю!']))}return}}}
- {const bv=evFree(e,dt);if(bv){if(dist(e,bv)<50)boardE(e,bv);else stepTo(e,bv.x,bv.y,sp*1.3,dt);return}}
+ if(e.t=='e'&&!e.veh&&crewWork(e,dt,sp,true))return;
+  {const bv=evFree(e,dt);if(bv){if(dist(e,bv)<50)boardE(e,bv);else stepTo(e,bv.x,bv.y,sp*1.3,dt);return}}
  if(e.lk&&bt-e.lk.t<10){if(Math.hypot(e.lk.x-e.x,e.lk.y-e.y)>40)stepTo(e,e.lk.x,e.lk.y,sp,dt);else if(R()<.03)e.lk.t-=3;return}
  if(e.hp<70)e.hp=Math.min(70,e.hp+1.5*dt);
  if(e.raid&&!P.dead){stepTo(e,P.x,P.y,70,dt);return}
@@ -368,13 +448,13 @@ function spawnBoss(){if(NETG||LAB.dead||A.some(e=>e.boss&&e.st!='d'))return;cons
 function nearestHuman(b){let t=P.dead?null:P,bd=t?dist(b,P):1e9;for(const q of PG){const d=dist(b,q);if(d<bd){bd=d;t=q}}return t}
 function updLab(dt){
  NIGHT=A.some(e=>e.boss&&e.st!='d');
- if(NETG||P.dead||SX||SY)return;
+ if(NETG||(P.dead&&!PG.length)||SX||SY)return;
  const lp=PG.concat(P.dead?[]:[P]);
  if(!LAB.cap){
   const dl=Math.min(...lp.map(q=>Math.hypot(q.x-LABX,q.y-LABY)),1e9);
   if(!LAB.found&&dl<700){LAB.found=1;note('Вы обнаружили неизвестный объект на карте...')}
   if(!LAB.g&&dl<1100){LAB.g=1;for(let i=0;i<8;i++){const x=LABX+rr(-130,130),y=LABY+rr(-130,130);if(!blocked(x,y,12))mkA('e',x,y,'',{hx:LABX,hy:LABY})}}
-  let a=Math.hypot(P.x-LABX,P.y-LABY)<170?1:0;a+=window.MWFNet?MWFNet.near(LABX,LABY,170):0;let e=0;for(const u of A)if(u.t=='e'&&u.st==''&&Math.hypot(u.x-LABX,u.y-LABY)<200)e++;
+  let a=!P.dead&&Math.hypot(P.x-LABX,P.y-LABY)<170?1:0;a+=window.MWFNet?MWFNet.near(LABX,LABY,170):0;let e=0;for(const u of A)if(u.t=='e'&&u.st==''&&Math.hypot(u.x-LABX,u.y-LABY)<200)e++;
   if(a&&!e){const p0=LAB.cp;LAB.cp+=dt*(5+a*2);for(const q of[25,50,75])if(p0<q&&LAB.cp>=q)note('Лаборатория: захват '+q+'%')}else LAB.cp=Math.max(0,LAB.cp-dt*3);
   if(LAB.cp>=100){LAB.cap=1;P.money+=3000;rep+=10;note('★ Лаборатория захвачена (+$3000)');note('☣ В северо-западном углу карты появился монстр. Наступила вечная ночь — пока он жив.');spawnBoss()}
   return}
@@ -438,7 +518,7 @@ function updP(dt){const p=P;if(p.dead)return;const m=wm();p.a=Math.atan2(m.y-p.y
  p.tip='';let best=70,tg=null;for(const v of V)if(dist(v,p)<best&&v.hp>0&&!(v.team=='e'&&v.k=='fpv')){best=dist(v,p);tg={k:'v',o:v}}
  for(const s of SHOPS)if(dist(s,p)<Math.min(best,80)){best=dist(s,p);tg={k:'shop',o:s}}
  for(const e of A)if(e.st!='c'&&e.st!='d'||(e.st=='d'&&!e.gone))if(dist(e,p)<Math.min(best,55)&&!e.veh){best=dist(e,p);tg={k:'a',o:e}}
- p.ia=tg;if(tg)p.tip=tg.k=='shop'?'[E] Автомат снабжения  ($'+Math.round(p.money)+')':tg.k=='v'?(tg.o.team=='e'&&(tg.o.drvA||tg.o.pass.length)?'[E] Выбить врага из машины':'[E] Сесть в технику'):tg.o.t=='a'&&tg.o.st==''?'[E] Говорить — '+tg.o.call:tg.o.t=='c'&&tg.o.st==''?'[E] Позвать/помочь':tg.o.st=='w'?'[E] Взять на руки  [H] Перевязать (кровь '+(tg.o.bl?'да':'нет')+', hp '+Math.round(tg.o.hp)+')':'[E] Взять тело';
+ p.ia=tg;if(tg)p.tip=tg.k=='shop'?'[E] Автомат снабжения  ($'+Math.round(p.money)+')':tg.k=='v'?(tg.o.team=='e'&&(tg.o.drvA||tg.o.pass.length)?'[E] Выбить врага из машины':'[E] Сесть в технику'):tg.o.t=='a'&&tg.o.st==''?'[E] Говорить — '+tg.o.call:tg.o.t=='c'&&tg.o.job&&tg.o.st==''?jobTip(tg.o):tg.o.t=='c'&&tg.o.st==''?'[E] Позвать/помочь':tg.o.st=='w'?'[E] Взять на руки  [H] Перевязать (кровь '+(tg.o.bl?'да':'нет')+', hp '+Math.round(tg.o.hp)+')':'[E] Взять тело';
  if(p.carry&&zone(p.x/T|0,p.y/T|0)=='med'){const c=p.carry;p.carry=null;c.st=c.pst=='d'?'d':'';c.gone=c.st=='d'?1:0;if(c.st==''){c.hp=50;c.bl=0;cnt.resc++;qprog('resc');rep+=4;note('Раненый доставлен на медпункт')}else{rep+=1;note('Тело передано')}if(c.t=='a')c.mode='hold',c.hx=c.x,c.hy=c.y;else c.gone=1,c.st='d'}
  if(p.carry&&p.carry.pst=='d'&&PITS.some(q=>dist(q,p)<70))p.tip='[E] Бросить тело в яму';p.st=cl(p.st,0,100)}
 function fpv(v,dx,dy,dt){v.fuel-=dt*1.1;if(!md.l)v.arm=1;const l=Math.hypot(dx,dy)||1,d=Math.pow(.2,dt);if(dx||dy){v.vx+=dx/l*520*dt;v.vy+=dy/l*520*dt}v.vx*=d;v.vy*=d;
@@ -510,7 +590,7 @@ function interact(){const t=P.ia,p=P;if(P.veh){const v=P.veh;if(v.k=='fpv'){p.ve
  if(t.k=='v'){const v=t.o;if(v.team=='e'&&(v.drvA||v.pass.length)){eject(v,0);for(const a of A)if(a.stun>0&&dist(a,v)<80){hurt(a,12,p);a.stun=2.2}v.sp=0;note('Вы выбили врага из машины!');return}if(v.team=='e'){v.team=null;v.ai=0}p.veh=v;v.dr=1;if(v.k=='fpv'){v.arm=0;note(v.rec?'Разведка: WASD — полёт, ЛКМ — метки на карте, E — вернуться':'FPV: WASD — полёт, ЛКМ — подрыв, E — вернуться');return}for(const a of A)if(a.t=='a'&&a.mode=='follow'&&a.st==''&&!a.veh&&dist(a,v)<150&&v.pass.length<(v.cap??3)){a.veh=v;v.pass.push(a)}return}
  const e=t.o;if(e.st=='w'||e.st=='d'){if(e.st=='d'&&!e.gone||e.st=='w'){e.pst=e.st;p.carry=e;e.st='c'}return}
  if(e.t=='a')return talk(e);
- if(e.t=='c'){if(e.req=='med'&&p.med>0){p.med--;e.req='';rep+=2;say(e,'Спасибо вам!');return}if(e.req=='water'&&p.water>0){p.water--;e.req='';rep+=2;say(e,'Спасибо, я так хотел пить.');return}
+ if(e.t=='c'){if(e.job)return jobTalk(e);if(e.req=='med'&&p.med>0){p.med--;e.req='';rep+=2;say(e,'Спасибо вам!');return}if(e.req=='water'&&p.water>0){p.water--;e.req='';rep+=2;say(e,'Спасибо, я так хотел пить.');return}
   e.mode=e.mode=='follow'?'':'follow';e.hx=e.x;e.hy=e.y;say(e,e.mode=='follow'?pick(['Хорошо, я с вами.','Куда идти?']):'Я останусь здесь.')}}
 const _p=interact;
 function heal(){const p=P,w=A.find(o=>o.st=='w'&&dist(o,p)<60);const rv=V.find(v=>dist(v,p)<90&&v.hp>0&&v.hp<v.max&&v.k!='fpv');if(!w&&rv&&p.mat>=10){p.mat-=10;rv.hp=Math.min(rv.max,rv.hp+(SPEC[p.spec].eng?80:40));note('Ремонт техники ('+Math.round(rv.hp)+'/'+rv.max+')');return}if(p.med<=0){note('Нет аптечек');return}
@@ -571,17 +651,17 @@ function tickWorld0(dt,active){const world=window.MWFNet?.worldTime?.();if(world
 function update(dt){pressTick(dt);bt+=dt;if(window.MWFNet&&MWFNet.tick)MWFNet.tick(dt);
  if(!P.dead){if(GODM){P.hp=100;P.bl=0;P.st=100;if(P.veh&&P.veh.hp>0)P.veh.hp=P.veh.max}
   if(ARMM){P.cd=0;P.rl=0;P.heat=0;P.st=100;P.aT=0;P.airT=0;P.rT=0;VANCD=0;for(const w of P.w){P.mag[w]=WPN[w].mag;P.res[w]=WPN[w].mag*4}for(const k in P.gr)P.gr[k]=Math.max(P.gr[k],9);P.med=Math.max(P.med,9);P.mat=Math.max(P.mat,99);for(const k in P.stock)P.stock[k]=Math.max(P.stock[k],9);if(P.veh&&P.veh.k=='fpv')P.veh.fuel=100}}
- for(const n of NF)n.l-=dt;if(bt%2<dt)A=A.filter(e=>!(e.st=='d'&&e.clean&&bt-e.dT>120));P.inb=null;ncs(P.x,P.y,10,c=>{for(const o of c.o)if(o.t=='b'&&o.hp>0&&Math.abs(o.x-P.x)<o.w/2-8&&Math.abs(o.y-P.y)<o.h/2-8)P.inb=o});if(P.inb&&P.inb.hosp&&!P.dead)P.hp=Math.min(100,P.hp+3*dt);updP(dt);updCap(dt);updLab(dt);updTU(dt);if(P.mfT>0){P.mfT-=dt;if(P.mfT<=0)P.mf=0}wv.t-=dt;if(wv.t<=0&&!P.dead){wv.n++;wv.t=Math.max(50,100-wv.n*4);raid()}
+ for(const n of NF)n.l-=dt;if(bt%2<dt)A=A.filter(e=>!(e.st=='d'&&e.clean&&bt-e.dT>120));P.inb=null;ncs(P.x,P.y,10,c=>{for(const o of c.o)if(o.t=='b'&&o.hp>0&&Math.abs(o.x-P.x)<o.w/2-8&&Math.abs(o.y-P.y)<o.h/2-8)P.inb=o});if(P.inb&&P.inb.hosp&&!P.dead)P.hp=Math.min(100,P.hp+3*dt);ensureJobs(dt);updP(dt);updCap(dt);updLab(dt);updTU(dt);if(P.mfT>0){P.mfT-=dt;if(P.mfT<=0)P.mf=0}wv.t-=dt;if(wv.t<=0&&!P.dead){wv.n++;wv.t=Math.max(50,100-wv.n*4);raid()}
  if(bt%.5<dt||!act.length){act=A.filter(e=>e.st!='d'||0).filter(e=>Math.hypot(e.x-P.x,e.y-P.y)<GF[S.gfx].sim).sort((a,b)=>dist(a,P)-dist(b,P)).slice(0,S.npc);
   if(PG.length){const sim=GF[S.gfx].sim,set=new Set(act);act=act.concat(A.filter(e=>e.st!='d'&&!e.ghost&&!set.has(e)&&PG.some(q=>Math.hypot(e.x-q.x,e.y-q.y)<sim)).slice(0,S.npc))}
   if(A.length>260){A=A.filter(e=>!(e.st=='d'&&dist(e,P)>1500)&&!e.gone)}}
  grid.clear();for(const e of act){const k=(e.x>>7)*4096+(e.y>>7);let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push(e)}
- thD=V.filter(v=>v.k=='fpv'&&v.team!='e'&&v.hp>0&&(v==P.veh||v.aiA));for(const e of act)think(e,dt);
+ thD=V.filter(v=>v.k=='fpv'&&v.team!='e'&&v.hp>0&&(v==P.veh||v.aiA));for(const e of act)think(e,dt);for(const e of act)if(e.st=='w'&&e.hp>=10&&R()<dt*.45)scream(e,0,1);
  if(bt%1<dt)for(const e of A)if(e.st==''&&!act.includes(e)&&e.t!='c'&&!e.veh){let a=R()*6.28,sp=45;if(e.raid&&!P.dead){a=Math.atan2(P.y-e.y,P.x-e.x);sp=70}const nx=e.x+Math.cos(a)*sp,ny=e.y+Math.sin(a)*sp;if(tile(nx/T|0,ny/T|0)<2){e.x=nx;e.y=ny}}
  // пули
  for(let i=BL.length-1;i>=0;i--){const b=BL[i];let dead=0;const n=Math.ceil(Math.hypot(b.vx,b.vy)*dt/10);for(let s=0;s<n&&!dead;s++){b.x+=b.vx*dt/n;b.y+=b.vy*dt/n;
   const o=blocked(b.x,b.y,1);if(o&&o.t!='t'){if(o.t=='s'||o.t=='w'){o.hp-=b.d*.5}part(b.x,b.y,rr(-50,50),rr(-50,50),.3,'#b9a97a',2);dead=1;break}
-  const cs=grid;for(let gx=(b.x>>7)-1;gx<=(b.x>>7)+1&&!dead;gx++)for(let gy=(b.y>>7)-1;gy<=(b.y>>7)+1&&!dead;gy++){const l=cs.get(gx*4096+gy);if(l)for(const e of l){if(e.st=='d'||e.st=='c'||e.veh)continue;if((b.t=='p'&&e.t=='a')||(b.t=='e'&&e.t=='e')||(b.t=='n'&&e.t!='a'))continue;if(Math.hypot(e.x-b.x,e.y-b.y)<(e.st=='w'?7:e.boss?24:11)&&b.o!=e){hurt(e,b.d,b.o);dead=1;break}}}
+  const cs=grid;for(let gx=(b.x>>7)-1;gx<=(b.x>>7)+1&&!dead;gx++)for(let gy=(b.y>>7)-1;gy<=(b.y>>7)+1&&!dead;gy++){const l=cs.get(gx*4096+gy);if(l)for(const e of l){if(e.st=='d'||e.st=='c'||e.veh)continue;if((b.t=='e'&&e.t=='e')||(b.t=='n'&&e.t!='a'))continue;if(Math.hypot(e.x-b.x,e.y-b.y)<(e.st=='w'?7:e.boss?24:11)&&b.o!=e){hurt(e,b.d,b.o);dead=1;break}}}
   if(!dead&&b.t=='p')for(const v of V)if(v.team=='e'&&v.hp>0&&Math.hypot(v.x-b.x,v.y-b.y)<(v.k=='fpv'?15:(v.k=='buggy'||v.k=='jeep'||v.k=='tech')?26:34)){{const dm=b.d*(VARM[v.k]||1);if(v.ghost)MWFNet.hitV(v,dm);else v.hp-=dm}part(b.x,b.y,rr(-40,40),rr(-40,40),.2,'#ffd05a',2);dead=1;break}
   if(!dead&&b.t=='e')for(const u of TU)if(u.hp>0&&Math.hypot(u.x-b.x,u.y-b.y)<16){u.hp-=b.d;dead=1;break}
   if(!dead&&(b.t=='e'||b.t=='n')&&!P.dead&&!P.veh&&Math.hypot(P.x-b.x,P.y-b.y)<11){hurt(P,b.d);dead=1}
@@ -620,7 +700,7 @@ function lying(e,w,en,civ){const d=e.st=='d',c=e.st=='c',wd=e.st=='w'||(c&&e.pst
  else{g.save();g.translate(d?4:0,-14);g.rotate(d?.5:0);g.fillStyle=dk;g.beginPath();g.arc(0,0,6,0,6.3);g.fill();g.fillStyle='rgba(255,255,255,.1)';g.beginPath();g.arc(-1.5,-1.5,3,0,6.3);g.fill();g.fillStyle='#0c0c0a';g.fillRect(-1.5,5,3,2.5);g.restore()}
  if(d&&!civ){g.save();g.translate(16,6);g.rotate(.6);g.fillStyle=w.col;g.fillRect(-w.len/2,-1.5,w.len,3);g.restore()}
  if(wd&&!civ){g.fillStyle='#fff';g.fillRect(12,-4,6,6);g.fillStyle='#c00';g.fillRect(14,-3,2,4);g.fillRect(13,-2,4,2)}}
-function man(e,pl){const K=pl?P.spec:e.k,sp=SPEC[K]||SPEC.assault,w=WPN[pl?P.w[P.cur]:e.w]||WPN.pst,en=e.t=='e',civ=e.t=='c';
+function man(e,pl){if(e.job&&!pl&&e.st==''&&!e.gone)jobTag(e);const K=pl?P.spec:e.k,sp=SPEC[K]||SPEC.assault,w=WPN[pl?P.w[P.cur]:e.w]||WPN.pst,en=e.t=='e',civ=e.t=='c';
  g.save();g.translate(e.x+3,e.y+4);g.fillStyle=e.netShadow||'rgba(0,0,0,.25)';g.beginPath();g.ellipse(0,0,12,10,0,0,6.3);g.fill();g.restore();g.save();g.translate(e.x,e.y);g.rotate(e.a);const sc=e.boss?2.2:e.k=='child'?.7:1;g.scale(sc,sc);
  if(e.st=='w'||e.st=='d'||e.st=='c'){g.rotate(1.57);lying(e,w,en,civ);g.restore();return}
  const ph=Math.sin(e.ph||0)*(e.mvg||pl?5:0),col=e.hit>0?'#fff':(e.col||sp.c),u=e.uid|0;
@@ -667,7 +747,7 @@ function render(dt){const gf=GF[S.gfx];g.setTransform(1,0,0,1,0,0);g.fillStyle='
  const inB=P.inb,sh=e=>{const b=inbld(e);return !b||b==inB};if(inB)drawB(inB);for(const o of objs)if(o.t=='b'&&o!=inB)drawB(o);
  for(const k of DRAWK){const p=POI[k],x=p[0]*T,y=p[1]*T;if(!vis({x,y}))continue;const own=OWN[k]=='a';if(CAPK.includes(k)){g.strokeStyle=own?'rgba(110,220,110,.7)':'rgba(230,80,70,.7)';g.lineWidth=3;g.beginPath();g.arc(x,y,140,0,6.3);g.stroke();g.lineWidth=1;if(CP[k]>0){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(x-30,y+10,60,6);g.fillStyle=own?'#c44':'#4c4';g.fillRect(x-30,y+10,60*CP[k]/100,6)}}
  g.fillStyle='#ccc';g.fillRect(x-1.5,y-40,3,40);g.fillStyle=own?'#4c4':'#c33';g.fillRect(x+1.5,y-40,22,13);g.fillStyle='#fff';g.font='11px Consolas';g.textAlign='center';g.fillText(PN[k],x,y-46);g.textAlign='left'}
- drawLab();for(const q of GRV)if(vis(q))drawGrave(q);for(const q of PITS)if(vis(q))drawPit(q);for(const s of SHOPS)if(vis(s))drawShop(s);for(const m of MN)if(vis(m)){g.fillStyle='#2a2a22';g.beginPath();g.arc(m.x,m.y,6,0,6.3);g.fill();g.fillStyle='#c33';g.fillRect(m.x-1,m.y-1,2,2)}for(const u of TU)if(vis(u))drawTU(u);
+ drawLab();for(const q of CEM)if(vis(q))drawCem(q);for(const q of GRV)if(vis(q))drawGrave(q);for(const q of PITS)if(vis(q))drawPit(q);for(const s of SHOPS)if(vis(s))drawShop(s);for(const m of MN)if(vis(m)){g.fillStyle='#2a2a22';g.beginPath();g.arc(m.x,m.y,6,0,6.3);g.fill();g.fillStyle='#c33';g.fillRect(m.x-1,m.y-1,2,2)}for(const u of TU)if(vis(u))drawTU(u);
  for(const v of V)if(vis(v)&&v!=P.veh)drawV(v);
  for(const e of A)if(vis(e)&&sh(e)&&!e.veh&&e.st!='c'&&Math.hypot(e.x-cam.x,e.y-cam.y)<dd&&e.st!='d')man(e);for(const e of A)if(e.off&&e.st!='d'&&!e.veh&&vis(e))offMark(e);for(const e of A)if(e.boss&&e.st!='d'&&vis(e))bossMark(e);for(const e of A)if(e.st=='d'&&!e.gone&&vis(e)&&sh(e))man(e);for(const e of A)if(e.st=='c')man(e);
  window.MWFNet?.drawWorld(vis,sh);if(P.veh)drawV(P.veh);if((!P.veh||P.veh.k=='fpv')&&!P.dead)man(P,1);

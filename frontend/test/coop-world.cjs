@@ -63,6 +63,33 @@ async function main(){
  c1.run("boom(P.x+100,P.y,70,60,'p')");
  assert.ok(c2.run('P.hp')<100,'other player explosion hurts you');
  assert.equal(c1.run('P.hp'),100,'explosion outside radius leaves the thrower unharmed');
+ // --- laboratory, monster and eternal night are shared ---
+ c1.run("A=A.filter(e=>e.t!=='e');LAB.g=1;P.dead=0;P.hp=100");c2.run('P.dead=0;P.hp=100;GODM=1');c1.run('GODM=1');
+ c1.run('P.x=LABX-40;P.y=LABY');c2.run('P.x=LABX+40;P.y=LABY');await pump(3);
+ assert.equal(c1.run('LAB.cap'),0);
+ for(let i=0;i<14;i++){c1.run('A=A.filter(e=>e.t!==\'e\'||e.boss);updLab(2)');await pump(1)}
+ assert.equal(c1.run('LAB.cap'),1,'host captures the laboratory');
+ await pump(3);
+ assert.equal(c2.run('LAB.cap'),1,'guest sees the laboratory as captured');
+ const lx=c1.run('LABX'),ly=c1.run('LABY');
+ const boss=c1.run("(()=>{const b=A.find(e=>e.boss&&e.st!='d');return b&&[b.x,b.y,b.hp]})()");
+ assert.ok(boss,'monster spawned');assert.ok(boss[0]<lx/2&&boss[1]<ly/2,'monster is in the opposite (north-west) corner');assert.equal(boss[2],5000);
+ const gboss=c2.run("(()=>{const b=A.find(e=>e.boss&&e.st!='d');return b&&[b.ghost?1:0,b.hp,b.mhp]})()");
+ assert.ok(gboss&&gboss[0]===1,'guest sees the monster');
+ c1.run('updLab(.05)');c2.run('updLab(.05)');
+ for(const c of [c1,c2]){assert.equal(c.run('NIGHT'),true,'eternal night on every client');c.run('tickWorld(.05,true)');assert.equal(c.run('clock'),0);assert.equal(c.run('dark()'),.85)}
+ // guest chips the monster down, host applies it
+ const gm0=c2.run('P.money');
+ for(let i=0;i<30;i++){c2.run("hurt(A.find(e=>e.boss),250,'p')");await pump(1);if(c1.run("LAB.dead"))break}
+ await pump(4);
+ assert.equal(c1.run('LAB.dead'),1,'monster dies on the host');
+ assert.equal(c2.run('LAB.dead'),1,'guest knows the monster is dead');
+ assert.equal(c2.run('P.money')-gm0,5000,'guest killer gets the full $5000');
+ c1.run('updLab(.05)');c2.run('updLab(.05)');
+ for(const c of [c1,c2])assert.equal(c.run('NIGHT'),false,'night ends when the monster dies');
+ // a dead host must not freeze the laboratory
+ c1.run('LAB.cap=0;LAB.dead=0;LAB.cp=0;P.dead=1;GODM=0');c1.run('A=A.filter(e=>!e.boss)');c2.run('P.x=LABX;P.y=LABY');await pump(3);
+ c1.run('updLab(2)');assert.ok(c1.run('LAB.cp')>0,'guest alone can still capture while the host is dead');
  console.log('COOP WORLD PASS: shared enemies, guest damage + reward, friendly fire (bullets, explosions)');
 }
 main().catch(e=>{console.error(e);process.exit(1)});

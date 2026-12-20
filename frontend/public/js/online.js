@@ -80,7 +80,7 @@ if (location.protocol === "http:" || location.protocol === "https:") {
     for(const v of V)if(v.ghost){delete v.ghost;delete v.tr;v.ai=1;v.drvA=null;v.pass=[];v.sh=99}
     for(const e of A)if(e.veh&&e.veh.team==='e'){const v=e.veh;if(!v.drvA)v.drvA=e;else v.pass.push(e)}
     gE.clear();gV.clear();let m=0;for(const e of A)m=Math.max(m,e.uid|0);if(typeof gid!=='undefined')gid=Math.max(gid,m+1)}
-  function dropGhosts(){A=A.filter(e=>!e.ghost);V=V.filter(v=>!v.ghost);gE.clear();gV.clear()}
+  function dropGhosts(){labSeen=false;A=A.filter(e=>!e.ghost);V=V.filter(v=>!v.ghost);gE.clear();gV.clear()}
   function roleTick(){const sec=SX+','+SY;if(sec!==lastSec){lastSec=sec;dropGhosts();wasGuest=false}
     const g=ready&&mates().length>0&&hostId()!==myId;if(g!==wasGuest){wasGuest=g;if(!g)promote()}window.NETG=g}
   function inRange(x,y,pts){for(const q of pts)if(Math.abs(q.x-x)<1700&&Math.abs(q.y-y)<1700)return true;return false}
@@ -89,8 +89,13 @@ if (location.protocol === "http:" || location.protocol === "https:") {
     for(const o of A){if(o.t!=='e'||o.ghost||o.gone||(o.st==='d'&&bt-(o.dT||0)>8)||(!o.boss&&!inRange(o.x,o.y,pts)))continue;if(e.length>=140)break;
       e.push([o.uid,Math.round(o.x),Math.round(o.y),+(o.a||0).toFixed(2),Math.round(o.hp),o.st==='d'?2:o.st==='w'?1:0,o.k,o.w||'ar',+(o.ph||0).toFixed(2),(o.mvg?1:0)|(o.fl>0?2:0)|(o.off?4:0)|(o.raid?8:0)|(o.boss?16:0),o.veh?vid(o.veh):0,o.col||'',o.pose||0])}
     for(const w of V){if(w.team!=='e'||w.ghost||w.hp<=0||!inRange(w.x,w.y,pts))continue;if(v.length>=30)break;v.push([vid(w),w.k,Math.round(w.x),Math.round(w.y),+(w.a||0).toFixed(2),+(w.tur||0).toFixed(2),Math.round(w.hp),w.max||100])}
-    const m={t:'en',e,v};if(++enTick%10===0)m.own={...OWN};sendRaw(m)}
-  function netEn(m){if(!wasGuest||m.id!==hostId()||m.sx!==SX||m.sy!==SY)return;const now=Date.now(),seen=new Set(),seenV=new Set();
+    const m={t:'en',e,v,lab:[LAB.cap?1:0,LAB.dead?1:0,Math.round(LAB.cp||0),LAB.g?1:0]};if(++enTick%10===0)m.own={...OWN};sendRaw(m)}
+  let labSeen=false;
+  function netLab(l){if(!Array.isArray(l)||l.length<3)return;const cap=l[0]?1:0,dead=l[1]?1:0;
+    if(labSeen){if(cap&&!LAB.cap){P.money+=3000;P.mf=(P.mf||0)+3000;P.mfT=2.5;rep+=10;note('★ Лаборатория захвачена (+$3000)');note('☣ В северо-западном углу карты появился монстр. Наступила вечная ночь — пока он жив.')}
+      if(dead&&!LAB.dead)note('★ Монстр повержен! Ночь отступает')}
+    LAB.cap=cap;LAB.dead=dead;LAB.cp=+l[2]||0;LAB.g=l[3]?1:0;if(cap)LAB.found=1;labSeen=true}
+  function netEn(m){if(!wasGuest||m.id!==hostId()||m.sx!==SX||m.sy!==SY)return;const now=Date.now(),seen=new Set(),seenV=new Set();netLab(m.lab);
     for(const a of m.v||[]){const [id,k,x,y,an,tur,hp,max]=a;if(!VHP[k])continue;seenV.add(id);let w=gV.get(id);
       if(!w){w=mkV(k,x,y);w.team='e';w.ghost=1;w.sh=99;w.gid=id;V.push(w);gV.set(id,w)}
       w.tr=track(w.tr,{x,y,a:an,ph:0,mvg:false},now,false,m.ts);w.k=k;w.hp=hp;w.max=max;w.tur=tur;if(!V.includes(w))V.push(w)}
@@ -106,7 +111,7 @@ if (location.protocol === "http:" || location.protocol === "https:") {
   function spawnNet(x,y,a,dmg,spd,rng,sp,pel,t){if(BL.length>700)return;for(let i=0;i<Math.min(pel||1,12);i++){const an=a+(Math.random()-.5)*2*sp;BL.push({x:x+Math.cos(an)*18,y:y+Math.sin(an)*18,vx:Math.cos(an)*spd,vy:Math.sin(an)*spd,l:rng/Math.max(1,spd),d:dmg,t,o:null,net:1})}
     part(x+Math.cos(a)*24,y+Math.sin(a)*24,0,0,.06,'#ffd05a',7);snd('shot',x,y)}
   function netEv(m){const d=m.d||{};
-    if(m.k==='rew'){const v=+d.m||0;if(v>0&&v<5000){P.money+=v;P.mf=(P.mf||0)+v;P.mfT=2.5;P.kills++;cnt.kill++;qprog('kill');if(d.off)note('★ Вражеский офицер ликвидирован: +$1000')}return}
+    if(m.k==='rew'){const v=+d.m||0;if(v>0&&v<=5000){P.money+=v;P.mf=(P.mf||0)+v;P.mfT=2.5;P.kills++;cnt.kill++;qprog('kill');if(d.off)note('★ Вражеский офицер ликвидирован: +$1000')}return}
     if(m.sx!==SX||m.sy!==SY)return;
     if(m.k==='hit'){if(wasGuest)return;for(const [u,dm] of d.e||[]){const e=A.find(o=>o.uid===u&&o.t==='e'&&!o.ghost);if(e&&e.st!=='d'){e.lastBy=m.from;hurt(e,Math.min(+dm||0,250),'n')}}
       for(const [id,dm] of d.v||[]){const v=V.find(o=>o.team==='e'&&!o.ghost&&o.hp>0&&vid(o)===id);if(v)v.hp-=Math.min(+dm||0,400)}return}

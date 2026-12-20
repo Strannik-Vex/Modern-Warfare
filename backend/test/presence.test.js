@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPresenceHub, sanitizeSnapshot, worldAt } from '../src/presence.js';
+import { createPresenceHub, sanitizeSnapshot, sanitizeEn, worldAt } from '../src/presence.js';
 
 class Socket extends EventEmitter {
   readyState=1; sent=[]; bufferedAmount=0;
@@ -63,4 +63,10 @@ test('shared enemies: only the sector host may publish; events relay and unicast
   now+=100;b.receive({t:'ev',k:'hit',sx:0,sy:0,to:a.last('hello').id,d:{e:[[1,5]],v:[]}});
   assert.equal(a.last('ev').k,'hit');assert.equal(a.last('ev').from,b.last('hello').id);assert.equal(c.last('ev'),undefined);
   b.receive({t:'ev',k:'evil',sx:0,sy:0,d:{}});assert.equal(a.sent.filter(m=>m.t==='ev').length,1);
+});
+
+test('laboratory state rides along with the host enemy packet and is clamped',()=>{
+  assert.deepEqual(sanitizeEn({t:'en',e:[],v:[],lab:[1,0,55.4,1]}).lab,[1,0,55,1]);
+  assert.deepEqual(sanitizeEn({t:'en',e:[],v:[],lab:[9,'x',5000,1,7,7]}).lab,[9,0,100,1]);
+  assert.equal(sanitizeEn({t:'en',e:[],v:[],lab:'bad'}).lab,undefined);
 });

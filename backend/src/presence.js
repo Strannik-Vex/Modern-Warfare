@@ -39,6 +39,7 @@ export function sanitizeEn(m){
     if(!m||m.t!=='en')return null;
     const rows=(list,max,len)=>Array.isArray(list)?list.slice(0,max).filter(a=>Array.isArray(a)&&a.length>=6).map(a=>a.slice(0,len).map(cell)):[];
     const out={t:'en',e:rows(m.e,140,13),v:rows(m.v,30,9)};
+    if(Array.isArray(m.lab)&&m.lab.length>=3)out.lab=m.lab.slice(0,4).map(x=>integer(x,0,100));
     if(m.own&&typeof m.own==='object'){out.own={};let n=0;for(const k of Object.keys(m.own)){if(++n>16)break;if(m.own[k]==='a'||m.own[k]==='e')out.own[k.replace(/[^\w]/g,'').slice(0,12)]=m.own[k]}}
     return out;
 }
