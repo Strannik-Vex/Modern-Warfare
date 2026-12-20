@@ -78,7 +78,7 @@ export function createPresenceHub({verify,clock=Date.now}) {
             if(room.size>=MAX_MEMBERS){sock.close(4429,'room full');return}
             const used=new Set([...room.values()].map(p=>p.color));let color=0;while(used.has(color))color++;
             me={sock,id:nextId++,name:short(user.name,36),color,last:0,lastTime:-Infinity,seq:0,snapshot:null};room.set(me.id,me);clearTimeout(timeout);
-            send(sock,{t:'hello',id:me.id,room:code,players:room.size,color:me.color,v:2,world:worldAt(clock())});
+            send(sock,{t:'hello',id:me.id,room:code,players:room.size,color:me.color,v:2,shared:1,world:worldAt(clock())});
             for(const p of room.values())if(p!==me&&p.snapshot)send(sock,p.snapshot);
         };
         sock.on('message',raw=>{
