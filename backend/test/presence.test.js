@@ -49,3 +49,18 @@ test('authoritative world time shared across clients and independent of local ga
  assert.equal(worldAt(720000).clock,0);assert.equal(worldAt(119999).nextWeatherAt,120000);assert.equal(worldAt(119999).nextWx,worldAt(120000).wx);
  a.close();b.close();
 });
+
+test('shared enemies: only the sector host may publish; events relay and unicast', async () => {
+  let now=1000; const hub=createPresenceHub({verify:async token=>({id:token,name:'player-'+token}),clock:()=>now});
+  const a=new Socket(),b=new Socket(),c=new Socket();
+  for(const [s,t] of [[a,'a'],[b,'b'],[c,'c']]){hub.attach(s,'main');s.receive({t:'auth',token:t});await flush()}
+  const snap=(sx,sy)=>({t:'s',v:2,active:true,sx,sy,x:10,y:10,a:0,hp:100,sp:'assault',w:'ar',squad:[],vehicles:[]});
+  now+=100;a.receive(snap(0,0));b.receive(snap(0,0));c.receive(snap(5,5));
+  const en={t:'en',e:[[1,10,10,0,70,0,'assault','ar',0,0,0,'#444',0]],v:[],own:{base:'a',bad:'x'}};
+  b.receive(en);assert.equal(a.last('en'),undefined);           // b is not the host (a has lower id)
+  now+=100;a.receive(en);const got=b.last('en');assert.ok(got);assert.equal(got.id,a.last('hello').id);assert.equal(got.e.length,1);assert.deepEqual(got.own,{base:'a'});
+  assert.equal(c.last('en')?.id,a.last('hello').id);              // relayed to the room, clients filter by sector
+  now+=100;b.receive({t:'ev',k:'hit',sx:0,sy:0,to:a.last('hello').id,d:{e:[[1,5]],v:[]}});
+  assert.equal(a.last('ev').k,'hit');assert.equal(a.last('ev').from,b.last('hello').id);assert.equal(c.last('ev'),undefined);
+  b.receive({t:'ev',k:'evil',sx:0,sy:0,d:{}});assert.equal(a.sent.filter(m=>m.t==='ev').length,1);
+});

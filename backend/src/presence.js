@@ -33,6 +33,28 @@ export function sanitizeSnapshot(m) {
     }
     return {t:'s',v:2,active:1,sx:integer(m.sx,-10000,10000),sy:integer(m.sy,-10000,10000),...p,squad,vehicles};
 }
+// ---- Shared enemies (host-authoritative) and event relay ----
+const cell=v=>typeof v==='number'?(Number.isFinite(v)?Math.round(v*1000)/1000:0):typeof v==='string'?v.slice(0,14):0;
+export function sanitizeEn(m){
+    if(!m||m.t!=='en')return null;
+    const rows=(list,max,len)=>Array.isArray(list)?list.slice(0,max).filter(a=>Array.isArray(a)&&a.length>=6).map(a=>a.slice(0,len).map(cell)):[];
+    const out={t:'en',e:rows(m.e,140,13),v:rows(m.v,30,9)};
+    if(m.own&&typeof m.own==='object'){out.own={};let n=0;for(const k of Object.keys(m.own)){if(++n>16)break;if(m.own[k]==='a'||m.own[k]==='e')out.own[k.replace(/[^\w]/g,'').slice(0,12)]=m.own[k]}}
+    return out;
+}
+const EVENTS=new Set(['sh','bm','hit','rew']);
+function clean(v,d=0){
+    if(typeof v==='number')return Number.isFinite(v)?Math.round(v*1000)/1000:0;
+    if(typeof v==='string')return v.slice(0,24);
+    if(typeof v==='boolean')return v;
+    if(Array.isArray(v)&&d<4)return v.slice(0,60).map(x=>clean(x,d+1));
+    if(v&&typeof v==='object'&&d<4){const o={};let n=0;for(const k of Object.keys(v)){if(++n>12)break;o[k.slice(0,8)]=clean(v[k],d+1)}return o}
+    return 0;
+}
+export function sanitizeEv(m){
+    if(!m||m.t!=='ev'||!EVENTS.has(m.k))return null;
+    return {t:'ev',k:m.k,sx:integer(m.sx,-10000,10000),sy:integer(m.sy,-10000,10000),to:Number.isInteger(m.to)?m.to:0,d:clean(m.d)};
+}
 const DAY_MS=720000, WEATHER_MS=120000;
 const weatherFor=slot=>['clear','rain','clear','fog','clear','snow','clear','dust'][((slot%8)+8)%8];
 export function worldAt(ts) {
@@ -60,9 +82,22 @@ export function createPresenceHub({verify,clock=Date.now}) {
             for(const p of room.values())if(p!==me&&p.snapshot)send(sock,p.snapshot);
         };
         sock.on('message',raw=>{
-            if(raw.length>16384)return;let m;try{m=JSON.parse(raw.toString())}catch{return}
+            if(raw.length>65536)return;let m;try{m=JSON.parse(raw.toString())}catch{return}
             if(!me){if(m&&m.t==='auth')void authenticate(m.token);return}
-            const now=clock();if(m?.t==='time'){if(now-me.lastTime>=1000){me.lastTime=now;send(sock,{t:'world',nonce:integer(m.nonce,0,2147483647),...worldAt(now)})}return}if(me.last&&now-me.last<50)return;
+            const now=clock();
+            if(m?.t==='en'||m?.t==='ev'){
+                const s=me.snapshot;if(!s||!s.active)return;
+                if(m.t==='en'){
+                    const isHost=![...room.values()].some(p=>p!==me&&p.snapshot&&p.snapshot.active&&p.snapshot.sx===s.sx&&p.snapshot.sy===s.sy&&p.id<me.id);
+                    if(!isHost||now-(me.lastEn||-1e9)<30)return;const d=sanitizeEn(m);if(!d)return;me.lastEn=now;
+                    broadcast(room,{...d,sx:s.sx,sy:s.sy,id:me.id,ts:now},me.id);return;
+                }
+                me.tok=Math.min(150,(me.tok??150)+(now-(me.tokAt??now))*.15);me.tokAt=now;if(me.tok<1)return;me.tok--;
+                const d=sanitizeEv(m);if(!d)return;const out={...d,from:me.id};
+                if(d.to){const t=room.get(d.to);if(t)send(t.sock,out)}else broadcast(room,out,me.id);return;
+            }
+            if(m?.t==='s'&&raw.length>16384)return;
+            if(m?.t==='time'){if(now-me.lastTime>=1000){me.lastTime=now;send(sock,{t:'world',nonce:integer(m.nonce,0,2147483647),...worldAt(now)})}return}if(me.last&&now-me.last<50)return;
             const data=sanitizeSnapshot(m);if(!data)return;me.last=now;
             me.snapshot={...data,id:me.id,n:me.name,color:me.color,seq:++me.seq,ts:now};
             broadcast(room,me.snapshot,me.id);
