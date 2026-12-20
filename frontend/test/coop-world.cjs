@@ -47,7 +47,8 @@ async function main(){
  assert.equal(c2.run("A.find(e=>e.uid===777001).hp"),hp0-30,'guest sees updated hp');
  // guest kills it -> reward goes to guest only
  const m0=c2.run('P.money'),k0=c2.run('cnt.kill'),hm0=c1.run('P.money');
- c2.run("hurt(A.find(e=>e.uid===777001),500,'p')");await pump(4);
+ c2.run("hurt(A.find(e=>e.uid===777001),500,'p')");await pump(3);
+ c2.run("hurt(A.find(e=>e.uid===777001),500,'p')");await pump(4); // a lethal hit may only wound; finish it
  assert.ok(c2.run('P.money')>m0&&c2.run('cnt.kill')===k0+1,'killer gets reward');assert.equal(c1.run('P.money'),hm0,'host gets no reward for guest kill');
  assert.equal(c2.run("A.find(e=>e.uid===777001).st"),'d','kill visible to guest');
  // --- friendly fire: bullets ---
