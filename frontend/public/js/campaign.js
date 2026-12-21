@@ -35,7 +35,7 @@ function resize(){dpr=Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeig
 function soldier(name,x,y,col){return{name,x,y,col,hp:100,alive:true,a:0,fire:rand(.2,1),walk:0}}
 function spawn(x,y,type){enemies.push({x,y,type,hp:100,alive:true,a:0,fire:rand(.4,1.4),blood:type==='disguise'&&Math.random()<.65,holster:type==='disguise'&&Math.random()<.6})}
 function reset(){
- P={x:320,y:570,a:0,hp:100,ammo:15,mag:15,reserve:90,flash:2,frag:2,gas:3,light:true,fire:0,reload:0,carrying:false};
+ el('cm-menu').style.display='none';P={x:320,y:570,a:0,hp:100,ammo:15,mag:15,reserve:90,flash:2,frag:2,gas:3,light:true,fire:0,reload:0,carrying:false};
  team=[soldier('Капитан Моро',365,610,'#71805b'),soldier('Лоран',330,640,'#77866a'),soldier('Жюль',390,650,'#78866a'),soldier('Реми',405,590,'#66785a')];
  enemies=[];spawn(1040,390,'rifle');spawn(1130,480,'shotgun');spawn(1490,420,'rifle');spawn(860,850,'rifle');spawn(1550,850,'disguise');spawn(600,880,'disguise');spawn(1680,920,'suicide');
  civilians=[];for(let i=0;i<15;i++)civilians.push({x:rand(350,1650),y:rand(320,1050),alive:true,name:['Мари','Этьен','Софи','Луи','Анна'][i%5]});
@@ -95,7 +95,7 @@ function update(dt){
  clock+=dt;P.fire=Math.max(0,P.fire-dt);if(P.reload>0){P.reload-=dt;if(P.reload<=0){const n=Math.min(P.mag,P.reserve);P.ammo=n;P.reserve-=n}}
  let dx=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0),dy=(keys.has('KeyS')?1:0)-(keys.has('KeyW')?1:0),speed=P.carrying?85:185,n=Math.hypot(dx,dy)||1;P.x=cl(P.x+dx/n*speed*dt,150,1950);P.y=cl(P.y+dy/n*speed*dt,170,1290);P.a=Math.atan2(mouse.y-H/2-(P.y-cam.y),mouse.x-W/2-(P.x-cam.x));cam.x+=(P.x-cam.x)*Math.min(1,dt*4);cam.y+=(P.y-cam.y)*Math.min(1,dt*4);
  if(mouse.down&&P.fire<=0&&P.reload<=0&&P.ammo>0&&!dialogue){shoot();P.fire=.12}
- for(const a of team){if(!a.alive)continue;const target=P.carrying?team[0]:P,slot=team.indexOf(a),tx=target.x+Math.cos(slot*1.57)*48,ty=target.y+Math.sin(slot*1.57)*48,d=Math.hypot(tx-a.x,ty-a.y);if(d>48){a.x+=(tx-a.x)/d*115*dt;a.y+=(ty-a.y)/d*115*dt}const foe=enemyNear(a,460);if(foe){a.a=Math.atan2(foe.y-a.y,foe.x-a.x);a.fire-=dt;if(a.fire<=0){a.fire=rand(.8,1.4);hit(foe,rand(8,15))}}}
+ for(const a of team){if(!a.alive)continue;if(P.carrying&&a===team[0]){const tx=P.x-Math.cos(P.a)*30,ty=P.y-Math.sin(P.a)*30,d=Math.hypot(tx-a.x,ty-a.y);if(d>3){a.x+=(tx-a.x)/d*Math.min(d,110*dt);a.y+=(ty-a.y)/d*Math.min(d,110*dt)}a.a=P.a;continue}const target=P,slot=team.indexOf(a),tx=target.x+Math.cos(slot*1.57)*48,ty=target.y+Math.sin(slot*1.57)*48,d=Math.hypot(tx-a.x,ty-a.y);if(d>48){a.x+=(tx-a.x)/d*115*dt;a.y+=(ty-a.y)/d*115*dt}const foe=enemyNear(a,460);if(foe){a.a=Math.atan2(foe.y-a.y,foe.x-a.x);a.fire-=dt;if(a.fire<=0){a.fire=rand(.8,1.4);hit(foe,rand(8,15))}}}
  for(const e of enemies){if(!e.alive)continue;const target=P.carrying?team[0]:P,d=dist(target,e);if(d<520){e.a=Math.atan2(target.y-e.y,target.x-e.x);if(d>175){e.x+=Math.cos(e.a)*55*dt;e.y+=Math.sin(e.a)*55*dt}e.fire-=dt;if(e.fire<=0&&d<430){e.fire=rand(1.2,2);bullets.push({x:e.x,y:e.y,vx:Math.cos(e.a)*680,vy:Math.sin(e.a)*680,life:.5,team:'enemy'})}}}
  for(const b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(b.team==='enemy'&&Math.hypot(b.x-P.x,b.y-P.y)<12){P.hp-=rand(2,5);b.life=0}}
  bullets=bullets.filter(b=>b.life>0);
