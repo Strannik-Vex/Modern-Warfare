@@ -144,39 +144,13 @@ function mkA(t,x,y,id,o){const k=pick(Object.keys(SPEC).filter(k=>!SPEC[k].playe
  const a={uid:gid++,id,t,x,y,a:rr(0,6.28),hp:100,st:'',k:t=='c'?pick(['man','woman','elder','child']):k,w,mag:w?WPN[w].mag:0,ammo:60,cd:0,hx:x,hy:y,wx:x,wy:y,mode:'follow',ph:0,say:null,sayT:0,tk:0,tgt:null,rel:50,mood:70,trait:pick(TRAIT),ev:0,col:t=='e'?pick(['#4a4c46','#3d4440','#524a40','#444a52']):t=='c'?pick(['#7a4a3a','#3a5a7a','#8a8a6a','#6a3a5a']):sp.c,
   name:pick(NAMES),call:pick(CALL),pan:0,fl:0,hit:0,fear:0,req:t=='c'&&R()<.3?pick(['water','med']):''};
  if(t=='a'&&!id)a.mode='follow';if(t=='a'&&id)a.mode='hold';if(t=='c'){a.mode='';a.hp=60}if(t=='e')a.hp=70;if(o)Object.assign(a,o);A.push(a);return a}
-function say(e,txt){e.say=txt;e.sayT=4;if(e.t=='a')snd('beep',e.x,e.y);if(e!==P&&e.hp>=10&&e.st!='d'&&bt-(e.vT||-99)>2){e.vT=bt;speak(e,txt,0)}}
-// ===== Голоса: озвучка реплик (SpeechSynthesis) и крики раненых. Раненый с hp<10 молчит. =====
-const SCR=['А-а-а-а-а!','Аргх, сука!','Блядь, меня ранило!','Ёб твою мать!','А-а, нога, сука!','Пиздец, как больно!','БЛЯ, меня задело!','Ах ты мразь!','Сука, больно!','Нахуй! А-а-а!','Ёбаный в рот, я ранен!','Блять, блять, блять!'];
-const CRY=['Медик, блядь!','Помогите, сука!','Не бросайте, пожалуйста!','Блядь, кровь идёт!','Кто-нибудь, помогите!','Мне пиздец, помогите!'];
+function say(e,txt){e.say=txt;e.sayT=4}
+// ===== Реплики раненых: только надпись над головой, без озвучки. Раненый с hp<10 молчит. =====
+const SCR=['А-а-а-а-а!','Аргх!','Меня ранило!','Ох, как больно!','А-а, нога!','Больно!','Меня задело!','Рука! А-а!','Я ранен!','Ай, больно!','Меня зацепило!','Нет, нет, нет!'];
+const CRY=['Медик!','Помогите!','Не бросайте, пожалуйста!','Кровь идёт!','Кто-нибудь, помогите!','Мне плохо, помогите!','Нужен медик!'];
 const SCC=['А-а-а-а!','Помогите!','Не стреляйте!','Больно, больно!'];
-let VOI=null,VBY=null;
-const VF=/irina|svetlana|milena|katya|ekaterina|alena|tatyana|tatiana|anna|elena|yulia|polina|alisa|alice|aleksandra|dariya|female|женск/i,VM=/pavel|dmitr|yuri|yury|maxim|nikolai|aleksandr|boris|oleg|artem|vladimir|ivan|(?<!fe)male|мужск/i;
-function vScore(v){const n=v.name||'';return(/natural|neural|online/i.test(n)?4:0)+(/google|yandex|siri|premium|enhanced|milena|yuri|pavel/i.test(n)?2:0)+(v.localService===false?1:0)-(/espeak/i.test(n)?5:0)}
-function voices(){try{if(!VOI||!VOI.length){VOI=speechSynthesis.getVoices().filter(v=>/^ru/i.test(v.lang)).sort((a,b)=>vScore(b)-vScore(a));VBY=null}}catch(_){}return VOI||[]}
-if(typeof speechSynthesis!=='undefined')try{speechSynthesis.onvoiceschanged=()=>{VOI=null;VBY=null}}catch(_){}
-// голос по полу: мужчинам мужские, женщинам и детям женские; лучшие по качеству идут первыми
-function voiceFor(e,h){const vs=voices();if(!vs.length)return null;if(!VBY){VBY={f:[],m:[],u:[]};for(const v of vs){const f=VF.test(v.name||''),m=VM.test(v.name||'');(f&&!m?VBY.f:m&&!f?VBY.m:VBY.u).push(v)}}
- const fem=e.k=='woman'||e.k=='child',pool=fem?(VBY.f.length?VBY.f:VBY.u.length?VBY.u:VBY.m):(VBY.m.length?VBY.m:VBY.u.length?VBY.u:VBY.f);return pool[h%Math.min(pool.length,3)]}
-// "А-а-а-а!" движок читает по буквам; превращаем в протяжный звук
-function vtext(t,loud){t=String(t).replace(/([АаЯяОо])(?:-[аяо])+/g,(m,c)=>c+c.toLowerCase().repeat(4));if(loud&&!/[.!?…]$/.test(t))t+='!';return t}
-function speak(e,txt,loud){if(window.VOICE_OFF||typeof speechSynthesis==='undefined'||typeof SpeechSynthesisUtterance==='undefined'||!e)return;try{const d=Math.hypot(e.x-P.x,e.y-P.y);if(d>(loud?900:650))return;const sp=speechSynthesis;if(sp.speaking&&!loud)return;if(sp.speaking)sp.cancel();
- const u=new SpeechSynthesisUtterance(vtext(txt,loud)),h=Math.abs(e.uid|0),fem=e.k=='woman',kid=e.k=='child',eld=e.k=='elder',en=e.t=='e',vo=voiceFor(e,h);u.lang='ru-RU';if(vo)u.voice=vo;
- const pain=1-cl((e.hp==null?100:e.hp)/100,0,1),shout=loud||/!/.test(txt);
- // постоянный тембр и темп персонажа + состояние: боль, крик, одышка раненого, лёгкая случайность
- let pitch=(kid?1.38:fem?1.1:.9)-(eld?.1:0)-(en?.08:0)+((h%7)-3)*.025,rate=.98+(((h>>3)%5)-2)*.025;
- if(shout){pitch+=.1;rate+=loud?.2:.1}pitch+=pain*.1;rate+=pain*.05;if(e.st=='w'){rate-=.14;pitch+=.05}
- pitch*=1+(R()-.5)*.06;rate*=1+(R()-.5)*.06;u.pitch=cl(pitch,.6,1.6);u.rate=cl(rate,.8,1.45);
- u.volume=cl(Math.pow(cl(1-d/(loud?900:650),0,1),.8)*(loud?1:.85),.12,1);sp.speak(u)}catch(_){}}
-function vOut(x,y,d){let n=AC.destination;try{if(AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=cl((x-cam.x)*cam.z/(W/2),-1,1);p.connect(n);n=p}const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=7000-5200*cl(d/1000,0,1);lp.connect(n);n=lp}catch(_){}return n}
-function breath(x,y){if(!AC||!NB)return;try{const d=Math.hypot(x-P.x,y-P.y),v=cl(1-d/500,0,1);if(v<=.05)return;const t=AC.currentTime,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NB;s.loop=true;f.type='bandpass';f.frequency.setValueAtTime(900,t);f.frequency.linearRampToValueAtTime(1800,t+.22);f.Q.value=.8;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.1,t+.1);g.gain.linearRampToValueAtTime(0,t+.3);s.connect(f);f.connect(g);g.connect(vOut(x,y,d));s.start(t);s.stop(t+.32)}catch(_){}}
-function screamSnd(x,y,f0){if(!AC)return;try{const d=Math.hypot(x-P.x,y-P.y),v=cl(1-d/1000,0,1);if(v<=.03)return;const t=AC.currentTime,len=.55+R()*.4;f0=f0||380+R()*160;
- const g=AC.createGain(),f1=AC.createBiquadFilter(),f2=AC.createBiquadFilter(),lfo=AC.createOscillator(),lg=AC.createGain();f1.type=f2.type='bandpass';f1.frequency.value=900;f1.Q.value=6;f2.frequency.value=2600;f2.Q.value=8;
- g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.22,t+.04);g.gain.exponentialRampToValueAtTime(.001,t+len);f1.connect(g);f2.connect(g);g.connect(vOut(x,y,d));
- lfo.frequency.value=6+R()*2;lg.gain.value=f0*.04;lfo.connect(lg);lfo.start(t);lfo.stop(t+len);
- for(const [ty,k,f] of [['sawtooth',1,f1],['square',1.01,f2]]){const o=AC.createOscillator();o.type=ty;o.frequency.setValueAtTime(f0*k,t);o.frequency.linearRampToValueAtTime(f0*k*1.9,t+len*.25);o.frequency.exponentialRampToValueAtTime(f0*k*1.2,t+len);lg.connect(o.frequency);o.connect(f);o.start(t);o.stop(t+len)}
- if(NB){const n=AC.createBufferSource(),nf=AC.createBiquadFilter(),ng=AC.createGain();n.buffer=NB;n.loop=true;nf.type='bandpass';nf.frequency.value=1800;ng.gain.value=.35;n.connect(nf);nf.connect(ng);ng.connect(g);n.start(t);n.stop(t+len)}}catch(_){}}
 function scream(e,d,force){if(!e||e===P||e.st=='d'||!(e.hp>=10))return;if(bt-(e.vT||-99)<(force?1:2.2))return;if(!force&&R()>.6)return;e.vT=bt;
- const civ=e.t=='c',ph=civ?pick(SCC):pick(force&&e.st=='w'&&R()<.5?CRY:SCR);e.say=ph;e.sayT=2.5;if(e.st=='w')breath(e.x,e.y);screamSnd(e.x,e.y,(civ||e.k=='woman')?620:0);setTimeout(()=>speak(e,ph,1),e.st=='w'?320:180)}
+ const civ=e.t=='c',ph=civ?pick(SCC):pick(force&&e.st=='w'&&R()<.5?CRY:SCR);e.say=ph;e.sayT=2.5}
 // ===== Гражданские профессии, медики, оттаскивание раненых, кладбища за базами =====
 const JN={cmed:'Медик',hearse:'Труповоз',mech:'Механик',water:'Водонос',ammo:'Оружейник'},JC={hearse:120,mech:200,water:80,ammo:150},JD={hearse:'собирает трупы на поле боя и хоронит за базой',mech:'чинит и заправляет технику рядом',water:'ходит за вами и приносит воду',ammo:'ходит за вами и пополняет патроны'},JCOL={cmed:'#e9ecea',hearse:'#4a4440',mech:'#a8742c',water:'#3f7fa6',ammo:'#6f6f3a'};
 let CEM=[],jobT=0;

@@ -222,4 +222,4 @@ Production-секреты и override хранятся отдельно от Git
 
 Урон по зданиям, возведённые игроками постройки, NPC, предметы и прогресс миссий по-прежнему независимы: это ещё не полноценная общая авторитетная симуляция мира.
 
-Дополнительные тесты: `node frontend/test/world-map.cjs`, `node frontend/test/coop-client.cjs`, `node frontend/test/voices.cjs` (крики и озвучка реплик, молчание раненого при hp<10, урон по своему отряду), `node frontend/test/coop-world.cjs` (два клиента через настоящий сервер: общие враги, награда, дружественный огонь пулями и взрывами), `node --test backend/test/presence.test.js`.
+Дополнительные тесты: `node frontend/test/world-map.cjs`, `node frontend/test/coop-client.cjs`, `node frontend/test/voices.cjs` (реплики раненых только текстом без озвучки и мата, молчание при hp<10, урон по своему отряду), `node frontend/test/coop-world.cjs` (два клиента через настоящий сервер: общие враги, награда, дружественный огонь пулями и взрывами), `node --test backend/test/presence.test.js`.
