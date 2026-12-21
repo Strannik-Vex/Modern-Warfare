@@ -1,100 +1,117 @@
-/* Campaign mission 01: GIGN — Dark Terminal. Isolated from sandbox mode. */
-(()=>{'use strict';
-const C={on:false,phase:'off',scene:0,t:0,w:null,keys:{},aim:{x:0,y:0},cd:0,ammo:15,reserve:90,reload:0,frag:2,gas:3,flash:true,msg:'',msgT:0,shots:[],smoke:[],branch:{trust:0,civilians:0},cam:{x:0,y:0}};
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const scenes=[
- ['01 / CHARLES DE GAULLE','Париж. Международный аэропорт. Обычный день.','airport'],
- ['02 / SECURITY','Комната охраны. Люди в масках входят внутрь.','security'],
- ['03 / CAMERA 04','Один из нападавших подходит к терминалу видеонаблюдения.','camera'],
- ['04 / SIGNAL LOST','Изображение рассыпается помехами. Камера отключена.','static'],
- ['05 / GIGN HQ','Запись заканчивается. В комнате становится тихо.','brief'],
- ['06 / MOBILISATION','Группа быстрого реагирования получает приказ.','hangar'],
- ['07 / INSERTION','Вертолёт поднимает пыль над бетонной площадкой.','heli'],
- ['08 / FRANCE','Оперативная карта. Франция.','france'],
- ['09 / PARIS','Масштаб приближается к Парижу.','paris'],
- ['10 / TERMINAL','Аэропорт. Камера проходит сквозь темноту.','arrival']
-];
-const say=s=>{C.msg=s;C.msgT=4};
-function start(){C.on=true;C.phase='cinema';C.scene=0;C.t=0;C.branch={trust:0,civilians:0};C.shots=[];C.smoke=[];if(typeof P!=='undefined')P=null;st='play';pan=null;}
-function world(){
- const walls=[],wall=(x,y,w,h)=>walls.push({x,y,w,h});
- wall(120,120,2260,34);wall(120,120,34,1410);wall(2346,120,34,1410);wall(120,1496,2260,34);
- [[154,420,680,24],[960,420,620,24],[1730,420,616,24],[154,900,500,24],[780,900,760,24],[1670,900,676,24],[520,144,24,276],[1110,144,24,276],[1800,144,24,276],[360,920,24,576],[1310,924,24,572],[2020,924,24,572],[1840,170,480,22],[1840,170,22,230],[1840,378,480,22],[1900,460,380,20],[1900,460,20,330],[2260,460,20,330],[1900,770,380,20]].forEach(a=>wall(...a));
- return {W:2500,H:1650,walls,p:{x:270,y:760,a:0,hp:100,carry:false},squad:[{x:210,y:810,hp:100,name:'Лоран'},{x:210,y:850,hp:100,name:'Моро'},{x:210,y:890,hp:100,name:'Дюран'},{x:210,y:930,hp:100,name:'Беккер'}],
- enemies:[{x:710,y:300,k:'rifle'},{x:1120,y:650,k:'shotgun'},{x:1450,y:270,k:'pistol'},{x:2040,y:560,k:'bomber'},{x:2140,y:1120,k:'fake'},{x:840,y:1160,k:'rifle'},{x:1640,y:720,k:'fake'},{x:2020,y:270,k:'rifle'}].map(e=>({...e,hp:100,alive:true,alert:false})),
- civ:[{x:430,y:300},{x:570,y:720},{x:900,y:330},{x:1200,y:1110},{x:1560,y:1160},{x:1830,y:720},{x:2140,y:1320},{x:720,y:1320}],phase:'clear',time:0,shotAt:0};
+/* MODERN WARFARE — GIGN campaign mission 01. Isolated from sandbox systems. */
+(() => {
+'use strict';
+if(window.__MWF_CAMPAIGN__)return;window.__MWF_CAMPAIGN__=true;
+const $=(s,r=document)=>r.querySelector(s),root=document.createElement('section');root.id='mw-campaign';
+const css=[
+'#mw-campaign{position:fixed;inset:0;z-index:120;background:#090d0b;color:#e5e9df;font:14px Consolas,monospace;display:none;overflow:hidden}',
+'#mw-campaign canvas{width:100%;height:100%;display:block;cursor:crosshair}',
+'#mw-campaign .top{position:absolute;left:20px;right:20px;top:14px;display:flex;justify-content:space-between;text-shadow:0 2px 5px #000;pointer-events:none}',
+'#mw-campaign .objective,#mw-campaign .hud{position:absolute;left:18px;background:#0b100de8;border:1px solid #59694c;padding:10px 14px;line-height:1.55}',
+'#mw-campaign .objective{top:48px;border-left:3px solid #b9c97c;min-width:260px}',
+'#mw-campaign .hud{bottom:16px;min-width:245px}',
+'#mw-campaign .help{position:absolute;right:18px;bottom:16px;text-align:right;line-height:1.6;text-shadow:0 2px 5px #000}',
+'#mw-campaign .dialog{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);width:min(720px,90vw);background:#101711f5;border:1px solid #87956b;padding:18px 22px;display:none;box-shadow:0 12px 50px #000}',
+'#mw-campaign .dialog strong{color:#c6d995;letter-spacing:1px}#mw-campaign .dialog p{font-size:16px;line-height:1.5}',
+'#mw-campaign button{display:block;width:100%;text-align:left;margin:7px 0;padding:10px 12px;background:#252e22;border:1px solid #687653;color:#e7ecd9;font:inherit;cursor:pointer}',
+'#mw-campaign button:hover{background:#435438}',
+'#mw-campaign .menu{position:absolute;inset:0;background:radial-gradient(ellipse at center,#263126,#090d0b 72%);display:flex;align-items:center;justify-content:center}',
+'#mw-campaign .card{width:min(620px,90vw);background:#101711ed;border:1px solid #82916a;padding:28px;box-shadow:0 20px 90px #000}',
+'#mw-campaign h1{font-size:clamp(26px,4vw,48px);letter-spacing:3px;margin:0;color:#d7e5b5}#mw-campaign h2{font-size:17px;color:#b9c97c;letter-spacing:2px}',
+'#mw-campaign .sub{color:#9da995;line-height:1.65}',
+'#mw-campaign .close{position:absolute;right:18px;top:14px;width:auto;background:#1b211a}',
+'#mw-campaign .fade{position:absolute;inset:0;background:#000;pointer-events:none;opacity:0}',
+'#mw-campaign .center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;letter-spacing:3px;text-align:center;text-shadow:0 3px 8px #000}',
+'#mw-campaign .toast{position:absolute;left:50%;top:20%;transform:translateX(-50%);background:#101711e8;border:1px solid #7e8c66;padding:9px 16px;opacity:0;pointer-events:none}'
+].join('');
+const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+root.innerHTML='<button class="close" id="cm-exit">ВЫЙТИ ИЗ КАМПАНИИ · ESC</button><canvas></canvas><div class="top"><b>GIGN · GROUPE D’INTERVENTION</b><span id="cm-clock">PARIS · 06:42</span></div><div class="objective" id="cm-objective">ОПЕРАЦИЯ 01 · ТЁМНЫЙ ТЕРМИНАЛ</div><div class="hud" id="cm-hud"></div><div class="help">WASD — движение<br>ЛКМ — огонь · R — перезарядка<br>F — фонарь · G — граната<br>E — контекстное действие</div><div class="dialog" id="cm-dialog"></div><div class="toast" id="cm-toast"></div><div class="fade" id="cm-fade"></div><div class="center" id="cm-center"></div><div class="menu" id="cm-menu"><div class="card"><h1>MODERN WARFARE</h1><h2>ОДИНОЧНАЯ КАМПАНИЯ</h2><p class="sub">ОПЕРАЦИЯ 01 — «ТЁМНЫЙ ТЕРМИНАЛ»<br>Париж, Франция · Подразделение GIGN<br><br>Сержант Вольн Де Роль, позывной «Фантом». Пятеро бойцов. Один аэропорт. Сотни гражданских, оказавшихся в ловушке.</p><button id="cm-start">НАЧАТЬ ОПЕРАЦИЮ</button><button id="cm-back">ВЕРНУТЬСЯ В ОСНОВНУЮ ИГРУ</button></div></div>';
+document.body.appendChild(root);
+const canvas=$('canvas',root),c=canvas.getContext('2d'),el=id=>$('#'+id,root);
+let W=innerWidth,H=innerHeight,dpr=1,raf=0,last=0,mode='menu',scene=0,fade=0,fadeDir=0,paused=false,dialogue=null,toast=0;
+const keys=new Set(),mouse={x:innerWidth/2,y:innerHeight/2,down:false},cl=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),rand=(a,b)=>a+Math.random()*(b-a);
+let P,team=[],enemies=[],civilians=[],bullets=[],particles=[],grenades=[],story,stage,cam={x:0,y:0},clock=0;
+function resize(){dpr=Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;c.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+function soldier(name,x,y,col){return{name,x,y,col,hp:100,alive:true,a:0,fire:rand(.2,1),walk:0}}
+function spawn(x,y,type){enemies.push({x,y,type,hp:100,alive:true,a:0,fire:rand(.4,1.4),blood:type==='disguise'&&Math.random()<.65,holster:type==='disguise'&&Math.random()<.6})}
+function reset(){
+ el('cm-menu').style.display='none';P={x:320,y:570,a:0,hp:100,ammo:15,mag:15,reserve:90,flash:2,frag:2,gas:3,light:true,fire:0,reload:0,carrying:false};
+ team=[soldier('Капитан Моро',365,610,'#71805b'),soldier('Лоран',330,640,'#77866a'),soldier('Жюль',390,650,'#78866a'),soldier('Реми',405,590,'#66785a')];
+ enemies=[];spawn(1040,390,'rifle');spawn(1130,480,'shotgun');spawn(1490,420,'rifle');spawn(860,850,'rifle');spawn(1550,850,'disguise');spawn(600,880,'disguise');spawn(1680,920,'suicide');
+ civilians=[];for(let i=0;i<15;i++)civilians.push({x:rand(350,1650),y:rand(320,1050),alive:true,name:['Мари','Этьен','Софи','Луи','Анна'][i%5]});
+ bullets=[];particles=[];grenades=[];story={trust:0,hostiles:0,civilians:0,answers:[]};stage='intro';mode='cinematic';scene=0;fade=1;fadeDir=-1;clock=0;cam.x=P.x;cam.y=P.y;el('cm-menu').style.display='none';objective('ОПЕРАЦИЯ 01 · ВЫСАДКА GIGN');
 }
-function gameplay(){C.phase='game';C.w=world();C.ammo=15;C.reserve=90;C.frag=2;C.gas=3;C.flash=true;say('GIGN / ГРУППА 5. ФАНТОМ, ВЫ ВЕДЁТЕ. ЗАЧИСТИТЬ ТЕРМИНАЛ.');}
-function dialog(title,body,opts,cb){pan='campaign-dialog';let el=document.getElementById('mw-campaign-dialog');if(!el){el=document.createElement('div');el.id='mw-campaign-dialog';document.body.appendChild(el)}
- el.innerHTML='<b>'+title+'</b><p>'+body+'</p>'+opts.map((s,i)=>'<button data-i="'+i+'">'+s+'</button>').join('');
- el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;el.remove();pan=null;cb(i)});}
-function interact(){const w=C.w,p=w.p,cap=w.squad[0];
- if(w.phase==='sniper'&&!p.carry&&dist(p,cap)<95){p.carry=true;say('Капитан на плече. Двигайтесь от укрытия к укрытию!');return}
- const suspect=w.enemies.find(e=>e.alive&&e.k==='fake'&&dist(p,e)<100);
- if(suspect){dialog('ПОДОЗРИТЕЛЬНЫЙ','На рукаве едва заметна кровь. Из-под куртки виден край кобуры.', ['«Руки на виду! На колени!»','Ворон, прикрой. Проверю его руки.','Огонь!'],i=>{if(i===2){suspect.alive=false;C.branch.trust-=2;say('Подозреваемый нейтрализован. Гражданские в панике.')}else{suspect.surrender=true;C.branch.trust+=i===0?2:1;say('Подозреваемый бросает оружие. Ворон: «Чисто, Фантом».')}});return}
- const civ=w.civ.find(c=>dist(p,c)<85);if(civ){dialog('ГРАЖДАНСКИЙ','«Пожалуйста, там люди с оружием… Я видела, как они увели мужчину за стойки».',['«Оставайтесь здесь. Помощь уже идёт».','«Покажите безопасный выход и укройтесь».'],i=>{C.branch.civilians++;C.branch.trust++;say(i?'Гражданская показывает безопасный путь.':'Гражданская: Спасибо…')});return}
- if(!w.dialogue){w.dialogue=true;dialog('КАПИТАН ЛОРАН','Фантом, в терминале гражданские. Какой приоритет?', ['«Гражданские прежде всего. Двигаемся медленно».','«Быстро к центру. Не дадим им перегруппироваться».','«Сокол, держи группу вместе. Никто не действует один».'],i=>{C.branch.trust+=i===2?2:i===0?1:0;say('Лоран: Принято, Фантом. Группа, за мной.');});return}
- say('Фантом: Принято.');
+function objective(t){el('cm-objective').innerHTML=t}
+function toastMsg(t){el('cm-toast').textContent=t;el('cm-toast').style.opacity=1;toast=2.6}
+function dialog(who,text,opts){dialogue={opts};const d=el('cm-dialog');d.style.display='block';d.innerHTML='<strong>'+who.toUpperCase()+'</strong><p>'+text+'</p>'+opts.map((o,i)=>'<button data-i="'+i+'">'+(i+1)+'. '+o.label+'</button>').join('');d.querySelectorAll('button').forEach(b=>b.onclick=()=>choice(+b.dataset.i))}
+function choice(i){if(!dialogue)return;const o=dialogue.opts[i];story.answers.push(o.label);story.trust+=o.trust||0;el('cm-dialog').style.display='none';dialogue=null;if(o.run)o.run()}
+function drawBackdrop(color){c.fillStyle=color;c.fillRect(0,0,W,H);c.fillStyle='rgba(0,0,0,.2)';c.fillRect(0,H*.8,W,H*.2)}
+function person(x,y,s,col,mask){c.save();c.translate(x,y);c.scale(s,s);c.fillStyle=col;c.fillRect(-7,-19,14,23);c.fillStyle='#b9aa91';c.beginPath();c.arc(0,-24,7,0,7);c.fill();if(mask){c.fillStyle='#111';c.fillRect(-6,-27,12,7)}c.fillStyle='#242b27';c.fillRect(-8,3,6,14);c.fillRect(2,3,6,14);c.restore()}
+function plane(x,y,s){c.save();c.translate(x,y);c.scale(s,s);c.fillStyle='#d9ddd8';c.beginPath();c.moveTo(-90,0);c.lineTo(70,-8);c.lineTo(105,0);c.lineTo(70,8);c.lineTo(-90,5);c.fill();c.fillStyle='#6d8586';c.beginPath();c.moveTo(-10,-2);c.lineTo(-45,-40);c.lineTo(10,-7);c.lineTo(38,30);c.lineTo(0,6);c.fill();c.restore()}
+function caption(t){if(!t)return;c.fillStyle='rgba(0,0,0,.5)';c.fillRect(0,H*.82,W,H*.18);c.fillStyle='#e8eddf';c.font='bold 18px Consolas';c.textAlign='center';c.fillText(t,W/2,H*.91);c.textAlign='left'}
+function cutscene(dt){
+ scene+=dt;
+ if(scene<5){drawBackdrop('#b6b2a4');c.fillStyle='#d6d2c7';c.fillRect(W*.08,H*.2,W*.84,H*.62);for(let i=0;i<65;i++)person(W*(.1+(i%13)*.064),H*(.28+Math.floor(i/13)*.12),.75,['#455b66','#6b5445','#8a8170'][i%3],false);caption('AÉROPORT DE PARIS · 06:42')}
+ else if(scene<8){drawBackdrop('#c5c3b9');c.fillStyle='#4e5552';c.fillRect(0,H*.66,W,H*.34);plane(W*.52+(scene-5)*W*.045,H*.55-(scene-5)*H*.06,1.5)}
+ else if(scene<12){drawBackdrop('#b6b2a4');c.fillStyle='#d6d2c7';c.fillRect(W*.08,H*.2,W*.84,H*.62);for(let i=0;i<35;i++)person(W*(.1+(i%10)*.08),H*(.3+Math.floor(i/10)*.15),.8,'#56665c',false);caption('TERMINAL 2 · PARIS')}
+ else if(scene<20){drawBackdrop('#171d1b');c.fillStyle='#303a35';c.fillRect(W*.15,H*.15,W*.7,H*.72);c.fillStyle='#080c0c';c.fillRect(W*.23,H*.23,W*.54,H*.46);for(let i=0;i<6;i++){c.fillStyle='#53625a';c.fillRect(W*(.25+(i%3)*.17),H*(.26+Math.floor(i/3)*.19),W*.14,H*.15)}person(W*.55,H*.7,1.7,'#141919',true);person(W*.65,H*.66,1.7,'#111615',true);caption('CAM 04 · SECURITY CONTROL')}
+ else if(scene<23){drawBackdrop('#111');for(let i=0;i<100;i++){c.fillStyle='rgba(190,220,205,.13)';c.fillRect(rand(0,W),rand(0,H),rand(10,90),1)}c.fillStyle='#c7d0c5';c.font='bold 20px Consolas';c.fillText('CAM 04 / NO SIGNAL',W*.08,H*.12);c.fillRect(W*.88,H*.08,30,30);caption('SIGNAL LOST  ▮▮')}
+ else if(scene<27){drawBackdrop('#77786d');c.fillStyle='#2a332d';c.fillRect(W*.05,H*.2,W*.9,H*.72);for(let i=0;i<4;i++)person(W*(.2+i*.17),H*.68,1.3,'#485640',false);c.fillStyle='#d4d8c8';c.font='16px Consolas';c.fillText('GIGN · BRIEFING ROOM',W*.1,H*.29);caption('ALERTE ROUGE — AÉROPORT DE PARIS')}
+ else if(scene<32){drawBackdrop('#a99b80');c.fillStyle='#b5a48b';c.fillRect(0,H*.68,W,H*.32);for(let i=0;i<30;i++){c.fillStyle='rgba(210,190,155,.15)';c.beginPath();c.arc(rand(0,W),rand(H*.65,H),rand(5,35),0,7);c.fill()}c.save();c.translate(W*.52,H*.53);c.fillStyle='#303b32';c.beginPath();c.ellipse(0,0,130,48,0,0,7);c.fill();c.fillRect(-145,-4,290,5);c.rotate(scene*2);c.fillRect(-170,-2,340,4);for(let i=0;i<5;i++)person(-95+i*45,35,1,'#59694f',false);c.restore();caption('GIGN · ÉQUIPE D’INTERVENTION')}
+ else if(scene<36||scene<40){drawBackdrop('#17241d');const scale=scene<36?1:2;for(let y=0;y<H;y+=8*scale)for(let x=0;x<W;x+=8*scale){const v=Math.sin(x*.013)*Math.cos(y*.009);c.fillStyle=v>.4?'#344d3c':v<-.4?'#293b35':'#405344';c.fillRect(x,y,8*scale,8*scale)}caption(scene<36?'FRANCE':'PARIS')}
+ else if(scene<44){drawBackdrop('#171d19');c.fillStyle='#a4a596';c.fillRect(W*.12,H*.15,W*.76,H*.68);c.fillStyle='#68756c';c.fillRect(W*.2,H*.25,W*.6,H*.5);caption('AÉROPORT · TERMINAL 2')}
+ else {mode='game';stage='terminal';fade=1;fadeDir=-1;objective('ЗАЧИСТИТЬ ТЕРМИНАЛ<br>Проверьте помещения. Берегите гражданских.');toastMsg('Фантом: «Отряд, за мной. Работаем внимательно.»')}
 }
-function shoot(){if(C.phase!=='game'||C.cd>0||C.reload>0)return;if(C.ammo<=0){say('Пусто. R — перезарядка.');return}C.ammo--;C.cd=.22;const p=C.w.p,a=p.a;
- const hit=C.w.enemies.filter(e=>e.alive&&!e.surrender&&dist(p,e)<650&&Math.abs(Math.atan2(Math.sin(Math.atan2(e.y-p.y,e.x-p.x)-a),Math.cos(Math.atan2(e.y-p.y,e.x-p.x)-a)))<.15).sort((a,b)=>dist(p,a)-dist(p,b))[0];
- C.shots.push({x:p.x,y:p.y,x2:p.x+Math.cos(a)*650,y2:p.y+Math.sin(a)*650,t:.1});if(hit){hit.hp-=C.weapon==='M9'?50:90;if(hit.hp<=0){hit.alive=false;say(hit.k==='bomber'?'Смертник нейтрализован.':'Цель нейтрализована.')}else say('Попадание. Цель ранена.');}else say('Выстрел.');}
-function grenade(gas){const n=gas?C.gas:C.frag;if(!n)return;if(gas)C.gas--;else C.frag--;const p=C.w.p,x=p.x+Math.cos(p.a)*190,y=p.y+Math.sin(p.a)*190;C.smoke.push({x,y,r:0,t:gas?7:1.5,gas});if(!gas)for(const e of C.w.enemies)if(e.alive&&dist(e,{x,y})<140){e.alive=false;}say(gas?'Слёзоточивый газ!':'Осколочная граната!');}
-function update(dt){if(!C.on)return;if(C.phase==='cinema'){C.t+=dt;if(C.t>4.4){C.scene++;C.t=0;if(C.scene>=scenes.length)gameplay()}return}if(C.phase!=='game')return;
- const w=C.w,p=w.p;w.time+=dt;C.cd=Math.max(0,C.cd-dt);C.msgT=Math.max(0,C.msgT-dt);C.shots=C.shots.filter(s=>(s.t-=dt)>0);C.smoke=C.smoke.filter(s=>(s.t-=dt)>0);C.smoke.forEach(s=>s.r=Math.min(220,s.r+dt*100));
- if(C.reload>0){C.reload-=dt;if(C.reload<=0){let n=Math.min(15-C.ammo,C.reserve);C.ammo+=n;C.reserve-=n}}
- let dx=(C.keys.KeyD?1:0)-(C.keys.KeyA?1:0),dy=(C.keys.KeyS?1:0)-(C.keys.KeyW?1:0),len=Math.hypot(dx,dy)||1,spd=p.carry?82:(C.keys.ShiftLeft?250:180);dx=dx/len*spd*dt;dy=dy/len*spd*dt;
- const coll=(x,y)=>w.walls.some(a=>x+12>a.x&&x-12<a.x+a.w&&y+12>a.y&&y-12<a.y+a.h);if(!coll(p.x+dx,p.y))p.x+=dx;if(!coll(p.x,p.y+dy))p.y+=dy;
- p.a=Math.atan2(C.aim.y-p.y,C.aim.x-p.x);
- if(p.carry){w.squad[0].x=p.x-Math.cos(p.a)*34;w.squad[0].y=p.y-Math.sin(p.a)*34}
- else w.squad.forEach((s,i)=>{let tx=p.x-Math.cos(p.a)*(65+i*22),ty=p.y-Math.sin(p.a)*(65+i*22),d=dist(s,{x:tx,y:ty});if(d>42){s.x+=(tx-s.x)/d*80*dt;s.y+=(ty-s.y)/d*80*dt}});
- for(const e of w.enemies){if(!e.alive||e.surrender)continue;let d=dist(e,p);if(d<450)e.alert=true;if(e.alert&&d<500&&w.time-(e.last||0)>3){e.last=w.time;if(Math.random()<.2){p.hp-=8;say('По вам ведут огонь!')}}}
- if(w.enemies.every(e=>!e.alive||e.surrender)&&w.phase==='clear'){w.phase='exit';say('Терминал зачищен. Выходите на перрон.')}
- if(w.phase==='exit'&&p.x>2190&&p.y>1250){w.phase='sniper';w.squad[0].hp=20;w.squad[0].x=p.x-45;w.squad[0].y=p.y;say('СНАЙПЕР! КАПИТАН РАНЕН! К УКРЫТИЮ!')}
- if(w.phase==='sniper'){if(w.time>w.shotAt){w.shotAt=w.time+3.1;C.shots.push({x:2390,y:1130,x2:p.x,y2:p.y,t:.2,sniper:true});if(dist(p,{x:1870,y:1330})>130){p.hp-=p.carry?9:16;say('Снайпер! Меняйте укрытие!')}}if(p.carry&&p.x>2160&&p.y>1370){w.phase='extract';say('ПОЛИЦИЯ И МЕДИКИ! ДОЙТИ ДО КОРДОНА!')}}
- if(w.phase==='extract'&&p.x>2280&&p.y>1390){C.phase='end';say('Операция завершена. Капитан передан медикам.')}
- if(p.hp<=0){C.phase='failed'}
+function drawSoldier(a,col,disguise,hero){c.save();c.translate(a.x,a.y);c.rotate(a.a||0);c.scale(hero?1.15:1,hero?1.15:1);c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(0,5,15,10,0,0,7);c.fill();c.fillStyle=col;c.fillRect(-10,-8,20,23);c.fillStyle=disguise?'#a99e8b':'#333b35';c.fillRect(-8,-18,16,13);c.fillStyle=disguise?'#b9a78e':'#1d2521';c.beginPath();c.arc(0,-19,8,0,7);c.fill();if(!disguise){c.fillStyle='#111';c.fillRect(-7,-23,14,5);c.fillStyle='#68795b';c.fillRect(-13,-5,5,11);c.fillRect(8,-5,5,11)}c.fillStyle='#171b19';c.fillRect(7,-5,31,5);c.fillStyle='#343b36';c.fillRect(14,-7,18,3);c.fillStyle='#111';c.fillRect(11,-2,6,9);c.fillStyle='#718d56';c.fillRect(29,-6,2,2);c.fillStyle='#c43e35';c.fillRect(37,-3,3,2);c.restore();if(a.name){c.fillStyle='#e1e5d6';c.font='10px Consolas';c.textAlign='center';c.fillText(a.name,a.x,a.y-39);c.textAlign='left'}}
+function gameDraw(){
+ c.fillStyle='#565e5a';c.fillRect(0,0,W,H);const z=Math.min(W/1500,H/1000,1.1),ox=W/2-cam.x*z,oy=H/2-cam.y*z;c.save();c.translate(ox,oy);c.scale(z,z);
+ c.fillStyle='#a8a89a';c.fillRect(110,140,1780,1120);c.fillStyle='#c0bcae';for(const r of [[260,250,390,260],[720,250,420,260],[1220,230,470,300],[250,700,420,330],[780,700,400,330],[1330,700,390,330]])c.fillRect(...r);
+ c.fillStyle='#62675f';for(const r of [[250,240,410,18],[710,240,440,18],[1210,220,490,18],[240,690,430,18],[770,690,420,18],[1320,690,410,18],[250,510,18,200],[710,250,18,450],[1195,250,18,440],[1710,240,18,790]])c.fillRect(...r);
+ c.fillStyle='#8fa7a4';c.globalAlpha=.65;for(let x=280;x<1720;x+=150)c.fillRect(x,1230,110,18);c.globalAlpha=1;
+ c.fillStyle='rgba(220,205,160,.12)';for(let x=280;x<1720;x+=150){c.beginPath();c.moveTo(x,1248);c.lineTo(x+110,1248);c.lineTo(x+190,700);c.lineTo(x+40,700);c.fill()}
+ for(let x=160;x<1850;x+=120){c.fillStyle='#6c6455';c.fillRect(x,205,68,26);c.fillStyle='#a49b84';c.fillRect(x+3,208,62,3)}
+ for(const p of [[450,80,1.2],[880,60,1.45],[1450,80,1.1]])plane(...p);
+ c.fillStyle='#334c4c';c.fillRect(1830,610,30,170);
+ for(const q of civilians)if(q.alive)person(q.x,q.y,.85,'#65736a',false);
+ for(const e of enemies)if(e.alive){drawSoldier(e,e.type==='disguise'?'#6b7469':'#343b35',e.type==='disguise',false);if(e.type==='disguise'&&(e.blood||e.holster)){c.fillStyle=e.blood?'#9a3832':'#151515';c.fillRect(e.x+7,e.y-4,4,5)}}
+ for(const a of team)if(a.alive)drawSoldier(a,a.col,false,false);
+ if(P.carrying&&team[0].alive)drawSoldier(team[0],'#6b6f68',false,false);
+ drawSoldier(P,'#758c5e',false,true);
+ for(const b of bullets){c.strokeStyle=b.team==='enemy'?'#e39a64':'#f1df9b';c.lineWidth=2;c.beginPath();c.moveTo(b.x,b.y);c.lineTo(b.x-b.vx*.025,b.y-b.vy*.025);c.stroke()}
+ for(const p of particles){c.globalAlpha=Math.max(0,p.life/p.max);c.fillStyle=p.color;c.fillRect(p.x,p.y,p.size,p.size)}c.globalAlpha=1;
+ for(const q of grenades){c.fillStyle=q.kind==='gas'?'#c2c99a':q.kind==='flash'?'#eee':'#252a25';c.beginPath();c.arc(q.x,q.y,7,0,7);c.fill()}
+ c.restore();c.fillStyle='rgba(9,15,17,.24)';c.fillRect(0,0,W,H);
+ if(P.light){const px=ox+P.x*z,py=oy+P.y*z,grad=c.createRadialGradient(px,py,8,px,py,300*z);grad.addColorStop(0,'rgba(245,235,185,.22)');grad.addColorStop(1,'rgba(245,235,185,0)');c.fillStyle=grad;c.beginPath();c.moveTo(px,py);c.arc(px,py,300*z,P.a-.48,P.a+.48);c.closePath();c.fill()}
+ el('cm-hud').innerHTML='<b>ФАНТОМ · GIGN</b><br>Здоровье: '+Math.ceil(P.hp)+'%<br>FAMAS · '+P.ammo+'/'+P.reserve+'<br>Фонарь: '+(P.light?'ВКЛ':'ВЫКЛ')+'<br>Гранаты: '+P.frag+' ОФ · '+P.flash+' СШ · '+P.gas+' ГАЗ'+(P.carrying?'<br><b>КАПИТАН НА ПЛЕЧЕ</b>':'');
 }
-function rect(x,y,w,h,c,stroke){g.fillStyle=c;g.fillRect(x,y,w,h);if(stroke){g.strokeStyle=stroke;g.lineWidth=2;g.strokeRect(x,y,w,h)}}
-function label(s,x,y,size=14,c='#eee',align='left'){g.font='bold '+size+'px Consolas,monospace';g.textAlign=align;g.fillStyle=c;g.fillText(s,x,y)}
-function person(x,y,c,enemy=false){g.fillStyle=c;g.beginPath();g.ellipse(x,y,12,16,0,0,7);g.fill();g.fillStyle=enemy?'#141512':'#28332e';g.beginPath();g.arc(x,y-10,7,0,7);g.fill();g.strokeStyle='#20231f';g.lineWidth=4;g.beginPath();g.moveTo(x+4,y);g.lineTo(x+24,y);g.stroke()}
-function scene(){let sc=scenes[C.scene],t=C.t;g.setTransform(1,0,0,1,0,0);g.fillStyle='#080a0b';g.fillRect(0,0,W,H);let cx=W/2,cy=H/2;
- if(sc[2]==='airport'){rect(W*.08,H*.12,W*.84,H*.65,'#3c4540');for(let i=0;i<9;i++)rect(W*(.11+i*.086),H*.18,W*.055,H*.3,'#9baeb0','#586762');for(let i=0;i<24;i++)person(W*(.13+(i%8)*.1),H*(.56+Math.floor(i/8)*.05),'#aaa99a');label('DEPARTURES  ·  PARIS',cx,H*.3,20,'#eee','center');}
- else if(['security','camera'].includes(sc[2])){rect(W*.12,H*.16,W*.76,H*.65,'#202623','#69766c');rect(W*.2,H*.25,W*.22,H*.18,'#344039');rect(W*.55,H*.25,W*.22,H*.18,'#344039');person(W*.4,H*.51,'#aaa',false);person(W*.57,H*.48,'#111',true);if(sc[2]==='camera')for(let i=0;i<30;i++){g.fillStyle='rgba(180,200,190,.08)';g.fillRect(0,Math.random()*H,W,2)}}
- else if(sc[2]==='static'){for(let i=0;i<180;i++){g.fillStyle='rgba(200,210,200,'+(Math.random()*.2)+')';g.fillRect(Math.random()*W,Math.random()*H,Math.random()*160,2)}}
- else if(['brief','hangar','heli'].includes(sc[2])){rect(W*.08,H*.17,W*.84,H*.6,'#323c35','#6a7568');label(sc[2]==='brief'?'GIGN  /  CENTRE OPÉRATIONNEL':'GIGN  /  MOBILISATION',cx,H*.3,20,'#e5dec2','center');for(let i=0;i<6;i++)person(W*(.28+i*.08),H*.62,'#39463e');if(sc[2]==='heli'){g.strokeStyle='#c5c7b8';g.lineWidth=5;g.beginPath();g.moveTo(cx,H*.48);g.lineTo(cx,H*.24);g.moveTo(cx-W*.2,H*.24);g.lineTo(cx+W*.2,H*.24);g.stroke();for(let i=0;i<30;i++){g.fillStyle='rgba(175,139,91,.18)';g.beginPath();g.arc(cx+(Math.random()-.5)*W*.6,H*.7+(Math.random()-.5)*45,Math.random()*18,0,7);g.fill()}}}
- else{rect(0,0,W,H,'#111d24');g.strokeStyle='#40564e';for(let i=0;i<18;i++){g.beginPath();g.moveTo(W*.1+i*W*.045,H*.2);g.lineTo(W*.1+i*W*.045,H*.8);g.stroke()}label(sc[2]==='france'?'FRANCE':sc[2]==='paris'?'PARIS':'AÉROPORT CHARLES DE GAULLE',cx,cy,28,'#d8d7c9','center');rect(cx-70,cy-40,140,80,'#34483b','#c4bb91');}
- const fade=clamp(1-t/1.2,0,1);if(fade){g.fillStyle='rgba(0,0,0,'+fade*.8+')';g.fillRect(0,0,W,H)}rect(0,H-90,W,90,'rgba(0,0,0,.72)');label(sc[0],30,H-58,15,'#d5caa6');label(sc[1],30,H-30,14);label('ПРОБЕЛ / КЛИК — СЛЕДУЮЩИЙ ФРАГМЕНТ',W-24,H-30,10,'#abb3a8','right')}
-function draw(){if(!C.on)return;if(C.phase==='cinema'){scene();return}g.setTransform(1,0,0,1,0,0);g.fillStyle='#0b0e0d';g.fillRect(0,0,W,H);
- if(C.phase==='end'||C.phase==='failed'){label(C.phase==='end'?'MISSION COMPLETE':'MISSION FAILED',W/2,H*.4,34,'#d8d0b5','center');label('ОПЕРАЦИЯ «ТЁМНЫЙ ТЕРМИНАЛ»',W/2,H*.5,18,'#eee','center');label('ENTER — В МЕНЮ',W/2,H*.62,13,'#abb3a8','center');return}
- const w=C.w,p=w.p;C.cam.x+=(p.x-C.cam.x)*.12;C.cam.y+=(p.y-C.cam.y)*.12;let z=Math.min(W/1100,H/720,1.15),ox=W/2-C.cam.x*z,oy=H/2-C.cam.y*z;g.setTransform(z,0,0,z,ox,oy);
- rect(0,0,w.W,w.H,'#77796e');g.strokeStyle='rgba(35,40,34,.2)';for(let x=150;x<w.W;x+=100){g.beginPath();g.moveTo(x,140);g.lineTo(x,1500);g.stroke()}for(let y=160;y<w.H;y+=100){g.beginPath();g.moveTo(150,y);g.lineTo(2350,y);g.stroke()}
- for(let i=0;i<8;i++){g.fillStyle='rgba(232,210,158,.09)';g.beginPath();g.moveTo(200+i*285,155);g.lineTo(420+i*285,155);g.lineTo(550+i*285,1430);g.lineTo(320+i*285,1430);g.fill()}
- for(let i=0;i<9;i++){rect(260+i*235,510,125,48,'#4e514a','#292e29');rect(280+i*235,560,30,25,'#393e39')}
- for(const a of w.walls)rect(a.x,a.y,a.w,a.h,'#343b37','#171d1a');
- rect(1780,185,500,155,'#202b29','#92947e');label('SECURITY / STAFF ONLY',2030,250,18,'#d8d0b5','center');
- for(const c of w.civ)person(c.x,c.y,'#8d8273');for(const e of w.enemies)if(e.alive)person(e.x,e.y,e.k==='bomber'?'#4b2925':'#45443a',true);for(const s of w.squad)person(s.x,s.y,'#293c34');person(p.x,p.y,'#33473c');
- if(p.carry){person(p.x-Math.cos(p.a)*34,p.y-Math.sin(p.a)*34,'#4a5148');g.strokeStyle='#ddd';g.lineWidth=4;g.beginPath();g.moveTo(p.x-8,p.y+5);g.lineTo(p.x-22,p.y+20);g.moveTo(p.x+8,p.y+5);g.lineTo(p.x+22,p.y+20);g.stroke()}
- g.strokeStyle='rgba(220,40,35,.75)';g.lineWidth=1;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x+Math.cos(p.a)*700,p.y+Math.sin(p.a)*700);g.stroke();
- if(C.flash){g.fillStyle='rgba(240,228,181,.1)';g.beginPath();g.moveTo(p.x,p.y);g.arc(p.x,p.y,600,p.a-.32,p.a+.32);g.fill()}
- for(const s of C.smoke){g.fillStyle=s.gas?'rgba(170,188,125,.15)':'rgba(60,60,54,.22)';g.beginPath();g.arc(s.x,s.y,s.r,0,7);g.fill()}
- for(const s of C.shots){g.strokeStyle=s.sniper?'#f76':'#eee3bf';g.lineWidth=s.sniper?3:2;g.beginPath();g.moveTo(s.x,s.y);g.lineTo(s.x2,s.y2);g.stroke()}
- g.setTransform(1,0,0,1,0,0);
- rect(16,16,350,88,'rgba(7,12,11,.86)','#59645b');label('GIGN / PHANTOM',30,43,15,'#e4dfc9');label('SERGENT VOLN DE ROL',30,65,11,'#aab6a5');rect(30,78,200,10,'#252b27');rect(30,78,200*p.hp/100,10,p.hp>35?'#9aaf82':'#ba5d4d');
- rect(W-230,16,214,88,'rgba(7,12,11,.86)','#59645b');label(C.weapon||'M9',W-214,43,15);label(String(C.ammo).padStart(2,'0')+' / '+C.reserve,W-214,75,22,'#e6dfc5');
- rect(16,H-72,Math.min(520,W-32),54,'rgba(7,12,11,.88)','#59645b');label('ЗАДАЧА',28,H-49,10,'#c9c09e');label(w.phase==='clear'?'Зачистить терминал · Беречь гражданских':w.phase==='exit'?'Выйти на перрон вместе с группой':w.phase==='sniper'?'ЭВАКУИРОВАТЬ КАПИТАНА · УКРЫТИЯ':'Дойти до медиков и полиции',28,H-27,11);
- label('WASD движение · Shift бег · ЛКМ огонь · E действие · F фонарь · G осколочная · T газ · R заряд',W/2,H-10,10,'#d4d0bc','center');
- if(C.msgT>0){rect(W/2-260,120,520,40,'rgba(6,9,8,.9)','#8a927e');label(C.msg,W/2,146,12,'#eee','center')}
- if(w.phase==='sniper')label('СНАЙПЕРСКИЙ СЕКТОР — ДВИГАЙТЕСЬ МЕЖДУ УКРЫТИЯМИ',W/2,30,13,'#ed8b73','center');
+function enemyNear(a,r){let best=null,bd=r;for(const e of enemies)if(e.alive){const d=dist(a,e);if(d<bd){bd=d;best=e}}return best}
+function hit(e,n){if(!e.alive)return;e.hp-=n;if(e.hp<=0){e.alive=false;story.hostiles++;for(let i=0;i<7;i++)particles.push({x:e.x,y:e.y,vx:rand(-40,40),vy:rand(-40,40),life:rand(.3,.8),max:.8,color:'#8e4b42',size:rand(2,5)})}}
+function shoot(){P.ammo--;const a=P.a+rand(-.035,.035);bullets.push({x:P.x,y:P.y,vx:Math.cos(a)*850,vy:Math.sin(a)*850,life:.28,team:'player'});const e=enemyNear(P,580);if(e&&Math.abs(Math.atan2(e.y-P.y,e.x-P.x)-a)<.2)hit(e,rand(27,43))}
+function reload(){if(P.reload>0||P.ammo===P.mag||P.reserve<=0)return;P.reload=1.3;toastMsg('Перезарядка…')}
+function grenade(){let kind='gas';if(P.gas>0)P.gas--;else if(P.frag>0){kind='frag';P.frag--}else if(P.flash>0){kind='flash';P.flash--}else return toastMsg('Гранаты закончились');grenades.push({x:P.x+Math.cos(P.a)*110,y:P.y+Math.sin(P.a)*110,t:1,kind});toastMsg('Брошена граната: '+kind)}
+function interact(){if(stage==='sniper'&&!P.carrying&&dist(P,team[0])<110){P.carrying=true;team[0].hp=30;toastMsg('Вы подхватили капитана. Двигайтесь к эвакуации.');return}if(stage==='terminal'){const q=civilians.find(q=>q.alive&&dist(P,q)<65);if(q){q.alive=false;story.civilians++;toastMsg('Гражданский выведен из опасной зоны');return}}toastMsg('Нет доступного контекстного действия')}
+function sniper(){stage='sniper';team[0].x=1830;team[0].y=760;team[0].hp=28;P.x=1740;P.y=760;objective('СНАЙПЕРСКИЙ ОГОНЬ!<br>Капитан ранен. Подберите его и двигайтесь от укрытия к укрытию.');dialog('Лоран','Снайпер! Капитан ранен! Фантом, забирай его — мы прикроем!',[{label:'Понял. Капитан, держитесь. Идём к укрытию.',trust:1,run:()=>toastMsg('Фантом: «Сейчас вытащим.»')},{label:'Лоран, прикрой! Жюль, готовь медицинскую точку.',trust:2,run:()=>toastMsg('Лоран: «Прикрываю! Жюль, за мной!»')}])}
+function update(dt){
+ clock+=dt;P.fire=Math.max(0,P.fire-dt);if(P.reload>0){P.reload-=dt;if(P.reload<=0){const n=Math.min(P.mag,P.reserve);P.ammo=n;P.reserve-=n}}
+ let dx=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0),dy=(keys.has('KeyS')?1:0)-(keys.has('KeyW')?1:0),speed=P.carrying?85:185,n=Math.hypot(dx,dy)||1;P.x=cl(P.x+dx/n*speed*dt,150,1950);P.y=cl(P.y+dy/n*speed*dt,170,1290);P.a=Math.atan2(mouse.y-H/2-(P.y-cam.y),mouse.x-W/2-(P.x-cam.x));cam.x+=(P.x-cam.x)*Math.min(1,dt*4);cam.y+=(P.y-cam.y)*Math.min(1,dt*4);
+ if(mouse.down&&P.fire<=0&&P.reload<=0&&P.ammo>0&&!dialogue){shoot();P.fire=.12}
+ for(const a of team){if(!a.alive)continue;if(P.carrying&&a===team[0]){const tx=P.x-Math.cos(P.a)*30,ty=P.y-Math.sin(P.a)*30,d=Math.hypot(tx-a.x,ty-a.y);if(d>3){a.x+=(tx-a.x)/d*Math.min(d,110*dt);a.y+=(ty-a.y)/d*Math.min(d,110*dt)}a.a=P.a;continue}const target=P,slot=team.indexOf(a),tx=target.x+Math.cos(slot*1.57)*48,ty=target.y+Math.sin(slot*1.57)*48,d=Math.hypot(tx-a.x,ty-a.y);if(d>48){a.x+=(tx-a.x)/d*115*dt;a.y+=(ty-a.y)/d*115*dt}const foe=enemyNear(a,460);if(foe){a.a=Math.atan2(foe.y-a.y,foe.x-a.x);a.fire-=dt;if(a.fire<=0){a.fire=rand(.8,1.4);hit(foe,rand(8,15))}}}
+ for(const e of enemies){if(!e.alive)continue;const target=P.carrying?team[0]:P,d=dist(target,e);if(d<520){e.a=Math.atan2(target.y-e.y,target.x-e.x);if(d>175){e.x+=Math.cos(e.a)*55*dt;e.y+=Math.sin(e.a)*55*dt}e.fire-=dt;if(e.fire<=0&&d<430){e.fire=rand(1.2,2);bullets.push({x:e.x,y:e.y,vx:Math.cos(e.a)*680,vy:Math.sin(e.a)*680,life:.5,team:'enemy'})}}}
+ for(const b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(b.team==='enemy'&&Math.hypot(b.x-P.x,b.y-P.y)<12){P.hp-=rand(2,5);b.life=0}}
+ bullets=bullets.filter(b=>b.life>0);
+ for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}particles=particles.filter(p=>p.life>0);
+ for(const q of grenades){q.t-=dt;if(q.t<=0&&!q.done){q.done=true;if(q.kind==='gas'){for(const e of enemies)if(e.alive&&dist(e,q)<240)e.fire+=2;for(let i=0;i<45;i++)particles.push({x:q.x,y:q.y,vx:rand(-55,55),vy:rand(-55,55),life:rand(2,4),max:4,color:'#a9b18b',size:rand(5,13)})}else if(q.kind==='frag'){for(const e of enemies)if(e.alive&&dist(e,q)<150)hit(e,90)}else for(let i=0;i<50;i++)particles.push({x:q.x,y:q.y,vx:rand(-120,120),vy:rand(-120,120),life:rand(.5,1),max:1,color:'#e8e4c9',size:rand(3,8)})}}grenades=grenades.filter(q=>!q.done);
+ if(P.hp<=0){mode='failed';end(false);return}
+ if(stage==='terminal'&&enemies.every(e=>!e.alive)){stage='exit';objective('ТЕРМИНАЛ ЗАЧИЩЕН<br>Выведите отряд наружу.')}
+ if(stage==='exit'&&P.x>1790&&P.y>560&&P.y<850)sniper();
+ if(stage==='sniper'&&P.carrying&&P.x>1570&&P.y>850){stage='evac';objective('ДОСТИГНИТЕ ЭВАКУАЦИИ<br>Полиция и медики уже на месте.');toastMsg('Жюль: «Капитана принял! Сюда!»')}
+ if(stage==='evac'&&P.x>1830&&P.y>600&&P.y<850)end(true);
 }
-const baseUpdate=update,baseRender=render;
-update=function(dt){if(C.on)update(dt);else baseUpdate(dt)};
-render=function(dt){if(C.on)draw();else baseRender(dt)};
-function key(e,down){if(!C.on)return;if(C.phase==='cinema'&&down&&(e.code==='Space'||e.code==='Enter')){e.preventDefault();C.scene++;C.t=0;if(C.scene>=scenes.length)gameplay();return}if(C.phase!=='game')return;if(down){if(['KeyW','KeyA','KeyS','KeyD','ShiftLeft'].includes(e.code))C.keys[e.code]=true;if(e.repeat)return;if(e.code==='KeyE')interact();if(e.code==='KeyF'){C.flash=!C.flash;say(C.flash?'Фонарь включён':'Фонарь выключен')}if(e.code==='KeyR'&&C.ammo<15&&C.reserve){C.reload=1.25;say('Перезарядка…')}if(e.code==='KeyG')grenade(false);if(e.code==='KeyT')grenade(true);if(e.code==='Digit1')C.weapon='M9';if(e.code==='Digit2')C.weapon='HK416';if(e.code==='Digit3')C.weapon='MP5';if(e.code==='Escape'){C.on=false;C.phase='off';const el=document.getElementById('mw-campaign-dialog');if(el)el.remove();pan=null;menu()}}else C.keys[e.code]=false}
-window.addEventListener('keydown',e=>{if(C.on){e.stopImmediatePropagation();key(e,true)}},true);window.addEventListener('keyup',e=>{if(C.on){e.stopImmediatePropagation();key(e,false)}},true);
-function pointer(e){if(!C.on)return;if(C.phase==='cinema'&&e.type==='pointerdown'){C.scene++;C.t=0;if(C.scene>=scenes.length)gameplay();return}if(C.phase!=='game'||pan)return;const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height,z=Math.min(W/1100,H/720,1.15);C.aim={x:(x-(W/2-C.cam.x*z))/z,y:(y-(H/2-C.cam.y*z))/z};if(e.type==='pointerdown'&&e.button===0){e.preventDefault();shoot()}}
-cv.addEventListener('pointermove',pointer,true);cv.addEventListener('pointerdown',pointer,true);
-window.mwCampaignStart=start;
-const css=document.createElement('style');css.textContent='.mw-campaign-launch{display:block!important;width:min(560px,94%)!important;margin:14px auto!important;padding:15px!important;text-align:left!important;background:linear-gradient(110deg,#273a32,#18241f)!important;border:1px solid #b2a16b!important;color:#f1ead7!important;font:700 16px Consolas,monospace!important}.mw-campaign-launch small{color:#c5c1a8;font-size:11px}#mw-campaign-dialog{position:absolute;z-index:10010;left:50%;bottom:7%;transform:translateX(-50%);width:min(680px,92vw);background:rgba(9,14,13,.97);border:1px solid #a9a17d;padding:20px;color:#eee;font:14px Consolas,monospace}#mw-campaign-dialog p{line-height:1.5;color:#d4d4ca}#mw-campaign-dialog button{display:block;width:100%;margin:8px 0;padding:11px;text-align:left;background:#26332e;color:#f5f2e7;border:1px solid #647468;font:13px Consolas,monospace}';document.head.appendChild(css);
-const oldMenu=menu;menu=function(){oldMenu();const host=typeof pn!=='undefined'?pn:document.querySelector('#panel');if(!host)return;const b=document.createElement('button');b.className='mw-campaign-launch';b.innerHTML='▣  СЮЖЕТНАЯ КАМПАНИЯ<br><small>Операция 01 · Тёмный терминал · GIGN</small>';b.onclick=start;host.insertBefore(b,host.children[2]||null)};menu();
+function end(ok){mode=ok?'complete':'failed';el('cm-menu').style.display='flex';el('cm-menu').innerHTML='<div class="card"><h1>'+(ok?'ОПЕРАЦИЯ ЗАВЕРШЕНА':'ОПЕРАЦИЯ ПРОВАЛЕНА')+'</h1><h2>ТЁМНЫЙ ТЕРМИНАЛ</h2><p class="sub">'+(ok?'Капитан передан медикам. Отряд GIGN покидает аэропорт.':'Фантом выбыл из операции.')+'<br>Нейтрализовано угроз: '+story.hostiles+' · Гражданских выведено: '+story.civilians+'<br>Доверие отряда: '+story.trust+'<br><br>'+(story.trust>=2?'Моро: «Ты принял верное решение, Фантом.»':'Моро: «Главное — мы все выбрались.»')+'</p><button id="cm-restart">ПОВТОРИТЬ МИССИЮ</button><button id="cm-back2">В ОСНОВНУЮ ИГРУ</button></div>';$('#cm-restart',root).onclick=reset;$('#cm-back2',root).onclick=exit}
+function exit(){mode='menu';root.style.display='none';el('cm-menu').innerHTML='<div class="card"><h1>MODERN WARFARE</h1><h2>ОДИНОЧНАЯ КАМПАНИЯ</h2><p class="sub">ОПЕРАЦИЯ 01 — «ТЁМНЫЙ ТЕРМИНАЛ»<br>Париж, Франция · GIGN</p><button id="cm-start">НАЧАТЬ ОПЕРАЦИЮ</button><button id="cm-back">ВЕРНУТЬСЯ В ОСНОВНУЮ ИГРУ</button></div>';el('cm-menu').style.display='flex';el('cm-start').onclick=reset;el('cm-back').onclick=exit}
+function frame(t){if(!root.isConnected)return;const dt=Math.min(.04,(t-last)/1000||0);last=t;if(mode==='cinematic')cutscene(dt);else if(mode==='game'&&!paused&&!dialogue)update(dt);if(mode==='game')gameDraw();if(fadeDir){fade=cl(fade+fadeDir*dt*.7,0,1);el('cm-fade').style.opacity=fade;if(fade===0||fade===1)fadeDir=0}if(toast>0){toast-=dt;if(toast<=0)el('cm-toast').style.opacity=0}el('cm-clock').textContent='PARIS · 06:'+String(42+Math.floor(clock)).padStart(2,'0');raf=requestAnimationFrame(frame)}
+el('cm-start').onclick=reset;el('cm-back').onclick=exit;el('cm-exit').onclick=exit;
+addEventListener('keydown',e=>{if(root.style.display!=='block')return;if(dialogue){const i=Number(e.key)-1;if(i>=0&&i<dialogue.opts.length)choice(i);return}if(e.code==='Escape'){if(mode==='game'){paused=!paused;toastMsg(paused?'Пауза':'Продолжаем')}else exit();return}keys.add(e.code);if(mode!=='game')return;if(e.code==='KeyR')reload();if(e.code==='KeyF'){P.light=!P.light;toastMsg('Фонарь '+(P.light?'включён':'выключен'))}if(e.code==='KeyG')grenade();if(e.code==='KeyE')interact()});
+addEventListener('keyup',e=>keys.delete(e.code));canvas.addEventListener('mousemove',e=>{const r=canvas.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top});canvas.addEventListener('mousedown',e=>{if(e.button===0)mouse.down=true});addEventListener('mouseup',()=>mouse.down=false);canvas.addEventListener('contextmenu',e=>e.preventDefault());
+window.MWFCampaign={launch:()=>{root.style.display='block';el('cm-menu').style.display='flex';mode='menu';if(!raf){last=performance.now();raf=requestAnimationFrame(frame)}},exit};
 })();
