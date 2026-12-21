@@ -101,26 +101,4 @@
         <br><br><button onclick="this.closest('#mwf-lbp').remove()">Закрыть</button></div>`, 'mwf-lbp');
     };
   });
-  // Campaign is an isolated mode; attach its launcher without changing sandbox state.
-  const campaignScript = document.createElement('script');
-  campaignScript.src = '/js/campaign.js';
-  campaignScript.onload = () => {
-    const installCampaignButton = () => {
-      const panel = document.getElementById('pn');
-      if (!panel || panel.style.display === 'none' || panel.querySelector('#mwf-campaign-launch')) return;
-      const heading = panel.querySelector('h2');
-      if (!heading || !heading.textContent.includes('MODERN WARFARE')) return;
-      const b = document.createElement('button');
-      b.id = 'mwf-campaign-launch';
-      b.textContent = 'ОДИНОЧНАЯ КАМПАНИЯ · GIGN';
-      b.style.cssText = 'display:block;width:100%;margin:12px 0;padding:12px;background:#263322;border:1px solid #9aaa75;color:#e5edcf;font: bold 14px Consolas,monospace;cursor:pointer';
-      b.onclick = () => window.MWFCampaign && window.MWFCampaign.launch();
-      panel.insertBefore(b, panel.querySelector('button'));
-    };
-    const panel = document.getElementById('pn');
-    if (panel) new MutationObserver(installCampaignButton).observe(panel, {childList:true,subtree:true});
-    installCampaignButton();
-  };
-  document.head.appendChild(campaignScript);
-
 })();
