@@ -31,7 +31,7 @@ body.mob button,body.mob select{min-height:40px;padding:8px 12px}
 body.mob input{width:100%;box-sizing:border-box;min-height:40px;font-size:16px}
 body.mob .lg{height:100px}
 </style></head><body><canvas id="c"></canvas><div id="pn"></div>
-<script src="/js/auth.js"></script><script src="/js/campaign.js"></script>
+<script src="/js/auth.js"></script><script defer src="/js/campaign-core.js"></script><script defer src="/js/campaign.js"></script>
 <script>
 'use strict';
 // ================= БАЗА: утилиты, ввод, звук =================
@@ -1003,7 +1003,7 @@ onkeyup=e=>keys[e.code]=0;onmousemove=e=>{ms.x=e.clientX;ms.y=e.clientY};
 cv.onmousedown=e=>{initA();if(SQ.pend&&st=='play'&&!pan&&e.button==0){const p=SQ.pend;SQ.pend=0;sqo(p.c,p.team,wm());return}if(e.button==0){md.l=1;md.f=1;if(bm&&st=='play'&&!pan)build()}else md.r=1};onmouseup=e=>{if(e.button==0)md.l=0;else md.r=0};oncontextmenu=e=>e.preventDefault();
 cv.onwheel=e=>{if(bm&&st=='play'&&!pan){rotB();return}cam.z=cl(cam.z*(e.deltaY<0?1.1:.9),.7,1.6)};
 let last=0,fpsT=0,fc=0,ft=0,mapRefresh=0;
-function loop(t){requestAnimationFrame(loop);const dt0=(t-last)/1000;if(dt0<1/S.fps-.002)return;last=t;const dt=Math.min(.05,dt0);fc++;ft+=dt0;if(ft>1){fpsT=fc;fc=0;ft=0}
+function loop(t){requestAnimationFrame(loop);if(window.MWFCampaign?.active){last=t;return}const dt0=(t-last)/1000;if(dt0<1/S.fps-.002)return;last=t;const dt=Math.min(.05,dt0);fc++;ft+=dt0;if(ft>1){fpsT=fc;fc=0;ft=0}
  if(P)tickWorld(dt,st=='play'&&!pan);if(st=='play'&&!pan)update(dt);else buzzOff();if(pan==='map'&&t-mapRefresh>=100){mapRefresh=t;drawMapView()}if(P&&(st=='play'||st=='pause'||st=='dead'))render(dt);else{g.fillStyle='#10130c';g.fillRect(0,0,W,H);g.fillStyle='#2a3320';g.font='bold 54px Consolas';g.fillText('MODERN WARFARE: FRONTLINE',W/2-430,H/2-250)}}
 // ================= ВЫБОР УСТРОЙСТВА И СЕНСОРНОЕ УПРАВЛЕНИЕ =================
 var DEV=localStorage.mwfDev||'';const PCHELP='WASD — движение, ЛКМ — огонь, ПКМ — прицел, E — взаимодействие, F — подобрать, H — помощь, B — строить, G — граната (T — тип), Tab — инвентарь, M — карта, J — задания, Красная зона на карте — вражеская точка: встаньте в круг, зачистите охрану и удерживайте. Мир — один большой сектор. В карте (M) ЛКМ или колёсико мыши ставит метку с расстоянием, ПКМ убирает. V — панель приказов отряду, X — отряд в точку у курсора, Z — разделить отряд, K — артудар ($300). В здания можно входить (дверь — с южной стороны). Военкор: F2 — фото, I — видео, F3 — личный архив, J — редакция и публикация репортажей. B, 0 — выбор дрона. B, L — станция защиты от FPV.';
