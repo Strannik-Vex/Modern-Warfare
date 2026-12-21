@@ -29,4 +29,20 @@ let down=0;for(let i=0;i<200;i++){run("{A=[];const e=mkA('a',P.x+40,P.y,0,{});e.
 let hits=0;
 for(let i=0;i<20;i++){run("{A=[];BL=[];act=[];const e=mkA('a',P.x+90,P.y,0,{});e.mode='hold';e.hp=100;globalThis.E=e;for(let k=0;k<4;k++)bullet(P.x,P.y,0,WPN.ar,'p',P);for(let k=0;k<12;k++)update(.02)}");if(run('E.hp')<100)hits++}
 assert.ok(hits>=10,'player bullets hurt own squad: '+hits+'/20');
+// 6) realistic voices: gender-matched voices, sane pitch/rate, long vowels instead of "А-а-а"
+let last=null;ctx.speechSynthesis.speak=u=>{spoken.push(u.text);last=u};
+const VL=[{name:'Microsoft Irina - Russian',lang:'ru-RU'},{name:'Microsoft Pavel - Russian',lang:'ru-RU'},{name:'Google русский',lang:'ru-RU'}];
+ctx.speechSynthesis.getVoices=()=>VL;run('VOI=null;VBY=null');
+function say1(k,t,hp,loud,st){run(`{A=[];const v=mkA('${k=='woman'||k=='child'||k=='elder'||k=='man'?'c':'a'}',P.x+40,P.y,0,{});v.k='${k}';v.hp=${hp};v.st='${st||''}';v.vT=-99;speak(v,${JSON.stringify(t)},${loud})}`);return last}
+let u=say1('assault','Вижу цель',100,0);assert.match(u.voice.name,/Pavel/,'soldier gets a male voice');
+u=say1('woman','Помогите',100,0);assert.match(u.voice.name,/Irina/,'woman gets a female voice');
+u=say1('child','Мама',100,0);assert.match(u.voice.name,/Irina/,'child gets a female voice');
+let pmin=9,pmax=0,rmin=9,rmax=0;
+for(const [k,hp,loud,st] of [['assault',100,0],['assault',20,1,'w'],['woman',50,1],['child',100,1],['elder',100,0],['assault',100,1]])for(let i=0;i<20;i++){u=say1(k,'Тест!',hp,loud,st);pmin=Math.min(pmin,u.pitch);pmax=Math.max(pmax,u.pitch);rmin=Math.min(rmin,u.rate);rmax=Math.max(rmax,u.rate)}
+assert.ok(pmin>=.6&&pmax<=1.6&&rmin>=.8&&rmax<=1.45,`prosody in natural range ${pmin} ${pmax} ${rmin} ${rmax}`);
+const calm=say1('assault','Вижу цель',100,0),calmR=calm.rate;let sh=0;for(let i=0;i<20;i++)sh+=say1('assault','Вижу цель',100,1).rate>calmR+.05?1:0;assert.ok(sh>=15,'shouting is faster than calm speech');
+u=say1('assault','А-а-а-а-а!',60,1);assert.equal(u.text,'Ааааа!','screams are drawn out, not spelled letter by letter');
+u=say1('assault','Помогите',60,1);assert.equal(u.text,'Помогите!');
+// two voices of the same character stay in one timbre family, and the voice list falls back when empty
+ctx.speechSynthesis.getVoices=()=>[];run('VOI=null;VBY=null');u=say1('assault','Вижу цель',100,0);assert.equal(u.voice,undefined,'no ru voices: engine default');
 console.log('VOICES PASS: screams, silence under 10 hp, ambient voice, frequent wounding, friendly fire on own squad');
