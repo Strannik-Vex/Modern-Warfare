@@ -30,14 +30,21 @@ function setup(S, Story, section) {
   mates.forEach((m, i) => op(S, { name: m[0], role: MROLE[m[0]][0], x: bx + m[1], y: by + m[2], slot: i + 1, idleLines: { Дым: ['Слева чисто.', 'Тихо... слишком тихо.'], Бык: ['Здесь никого.', 'Вижу чисто.'], Сова: ['Тыл чист.', 'Пока никого.'] }[m[0]], gr: MROLE[m[0]][1] }));
   S.mateBark = 0; S.flashlight = true; S.phase = section === 0 ? 'enter' : 'exit'; S.t0 = 0;
   S.stats = { hostages: 0 }; S.flags.route = S.flags.route || 'short';
-  if (section === 0) { spawnInterior(S); S.pix = 16; S.obj = 'Войдите в терминал'; S.objSub = ''; S.script = scriptInterior; S.flags.__briefed = 0 }
+  if (section === 0) { spawnInterior(S); unstick(S); S.pix = 16; S.obj = 'Войдите в терминал'; S.objSub = ''; S.script = scriptInterior; S.flags.__briefed = 0 }
   else { S.outdoorOnly = false; setupExterior(S) }
 }
 
+// никто не должен появляться внутри реквизита: ищем ближайшую свободную клетку
+function unstick(S) {
+  for (const e of S.ents) {
+    if (e.team === 'op' || e.team === 'cap' || e.dead) continue; if (!Story.blockedBullet(e.x, e.y) && !Story.blocked(e.x, e.y, 7)) continue;
+    let done = 0; for (let r = 16; r <= 128 && !done; r += 16) for (let k = 0; k < 16 && !done; k++) { const x = e.x + Math.cos(k * .3927) * r, y = e.y + Math.sin(k * .3927) * r; if (!Story.blockedBullet(x, y) && !Story.blocked(x, y, 8)) { e.x = x; e.y = y; if (e.patrol) e.patrol = null; done = 1 } }
+  }
+}
 function spawnInterior(S) {
   // ----- зал регистрации (юг) -----
   const t1 = terr(S, 'rifle', 30, 47, [[30, 47], [40, 49], [34, 52]]); t1.zone = 'hall';
-  terr(S, 'smg', 18, 44, null, { zone: 'hall' }); terr(S, 'shotgun', 55, 51, [[55, 51], [52, 47]], { zone: 'hall' }); terr(S, 'pist', 24, 52, [[24, 52], [28, 54]], { zone: 'hall' });
+  terr(S, 'smg', 18, 44, null, { zone: 'hall' }); terr(S, 'shotgun', 55, 51, [[55, 51], [52, 47]], { zone: 'hall' });
   terr(S, 'bomber', 38, 45, [[38, 45], [30, 44], [44, 50]], { zone: 'hall' });
   // гражданские в зале регистрации (группа заложников-свидетелей)
   const cx = [12, 14, 16, 13, 15], cy = [44, 46, 44, 47, 48]; for (let i = 0; i < 4; i++) civ(S, cx[i], cy[i]);

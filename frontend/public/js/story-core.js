@@ -215,13 +215,13 @@ function kill(e, src, kind) {
   if (e.dead) return;
   if (e.team === 'op' && !e.wounded) {
     const med = S.ents.find(m => m.role === 'medic' && !m.dead && !m.down && m !== e);
-    if (e === S.player ? !!med : rnd() < .8) {
+    if (e === S.player ? !!med : rnd() < (S.woundChance ?? .8)) {
       e.wounded = 1; e.down = 1; e.hp = e === S.player ? 16 : 14; e.bleed = 1; e.cd = 0;
       if (e === S.player) { S.plDownT = 40; sub('Фантом', 'Тяжело ранен! Ждите медика или H — аптечка.', '#f66'); bark(med, 'Держись, Фантом, я иду!', 3) }
       else { sub('Отряд', e.name + ' тяжело ранен! Нужен медик или аптечка (E).', '#f66'); bark(e, pick(['А-а... я ранен!', 'Меня зацепило!', 'Нужен медик!']), 3) }
       return;
     }
-  } e.dead = 1; e.hp = 0; e.deadT = 0;
+  } e.dead = 1; e.hp = 0; e.deadT = 0; (S.pools || (S.pools = [])).push({ x: e.x, y: e.y, r: 3, max: rr(11, 19), a: rr(0, 6) }); if (S.pools.length > 70) S.pools.shift();
   if (e.disg && !e.revealed) { S.kills++; e.team = 'tr'; if (S.onKill) S.onKill(e, src) }
   else if (e.team === 'tr') {
     S.kills++; if (e.kind === 'bomber' && kind !== 'gas') { if (rnd() < .6) explode(e.x, e.y, 95, 70, e) } if (e.disg && !e.revealed) { }
@@ -455,7 +455,23 @@ function drawWeapon(c, w, e) {
   else { c.fillStyle = '#1a1a1a'; c.fillRect(0, -2.4, 14, 4.6); c.fillStyle = '#111'; c.fillRect(-1, -2, 4, 6) }
   c.restore();
 }
+const CLW = { famas: 'ar', ak: 'ar', m9: 'pst', pist: 'pst', smg: 'smg', shot: 'sg' };
 function drawMan(c, e, now) {
+  if (typeof man !== 'function' || e.carryPose || e.hands || (e.cower && e.team === 'civ' && !e.dead)) return drawManOld(c, e, now);
+  const a = e.cl || (e.cl = { uid: e.id, st: '', hp: 100, mhp: 100, hit: 0, fl: 0, ph: 0 });
+  const en = e.team === 'tr' || (e.disg && e.revealed), civ = e.team === 'civ' && !en;
+  a.x = e.x; a.y = e.y; a.a = e.a; a.hit = e.hit; a.fl = e.flash > 0 ? 1 : 0; a.ph = e.ph || 0; a.mvg = e.moving ? 1 : 0; a.hp = e.hp; a.mhp = e.mhp; a.bl = e.bleed ? 1 : 0;
+  a.t = en ? 'e' : civ ? 'c' : 'a'; a.k = civ ? (e.female ? 'woman' : e.elder ? 'elder' : 'man') : e.role === 'medic' ? 'medic' : e.role === 'recon' ? 'scout' : 'assault';
+  a.w = CLW[e.w] || 'pst'; a.col = e.col; a.st = e.dead ? 'd' : e.down ? 'w' : '';
+  if (e.team === 'op' || e.team === 'cap') { a.dk = '#1b2a3a'; a.acc = '#d1b84a' } else if (e.team === 'cop') { a.dk = '#243a6a'; a.acc = '#8af' } else { a.dk = undefined; a.acc = undefined }
+  man(a, false);
+  if (e.disg && !e.revealed && !e.dead) { c.save(); c.translate(e.x, e.y); c.rotate(e.a);
+    if (e.tell === 'blood' || e.tell === 'both') { c.fillStyle = 'rgba(130,18,18,.8)'; c.beginPath(); c.arc(8, -8, 2.6, 0, 7); c.arc(10, -6, 1.6, 0, 7); c.arc(3, 7, 1.8, 0, 7); c.fill() }
+    if (e.tell === 'gun' || e.tell === 'both') { c.fillStyle = '#0c0c0c'; c.fillRect(-1, 8, 6, 3); c.fillRect(2, 10, 2.5, 4.5) }
+    c.restore() }
+  if (e.kind === 'bomber' && !e.dead) { c.save(); c.translate(e.x, e.y); c.rotate(e.a); c.fillStyle = '#8a1c1c'; for (let i = -8; i < 8; i += 5) c.fillRect(-9, i, 5, 3.4); c.fillStyle = (Math.floor(S.time * (e.state === 'combat' ? 8 : 2)) % 2) ? '#ff2020' : '#400'; c.beginPath(); c.arc(1, 0, 2.2, 0, 7); c.fill(); c.restore() }
+}
+function drawManOld(c, e, now) {
   const x = e.x, y = e.y, dead = e.dead;
   c.save(); c.translate(x, y);
   if (dead) { c.rotate(e.a + 1.2); c.globalAlpha = .9; const col = e.col || '#333'; c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(2, 3, 16, 9, 0, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.ellipse(0, 0, 14, 8, 0, 0, 7); c.fill(); c.fillStyle = e.skin || '#c69a78'; c.beginPath(); c.arc(-14, 0, 6, 0, 7); c.fill(); c.fillStyle = 'rgba(160,20,20,.85)'; c.beginPath(); c.ellipse(2, 4, 12, 7, 0, 0, 7); c.fill(); c.restore(); return }
@@ -503,9 +519,15 @@ function drawCapBody(c, cap, carried) {
 Story.drawMan = drawMan;
 
 // ---------- рендер ----------
+const coneCache = new Map();
+function conePts(x, y, a, half, R) {
+  const key = (x / 3 | 0) + '|' + (y / 3 | 0) + '|' + (a * 40 | 0) + '|' + R; let pts = coneCache.get(key); if (pts) return pts;
+  pts = [[x, y]]; const n = 22;
+  for (let i = 0; i <= n; i++) { const an = a - half + (half * 2) * i / n; let d = 0; const dx = Math.cos(an), dy = Math.sin(an); while (d < R) { d += 14; if (bulletBlocked(x + dx * d, y + dy * d)) { d -= 7; break } } pts.push([x + dx * Math.min(d, R), y + dy * Math.min(d, R)]) }
+  if (coneCache.size > 80) coneCache.clear(); coneCache.set(key, pts); return pts;
+}
 function cone(c, x, y, a, half, R, op, alpha) {
-  const pts = [[x, y]], n = 30;
-  for (let i = 0; i <= n; i++) { const an = a - half + (half * 2) * i / n; let d = 0; const dx = Math.cos(an), dy = Math.sin(an); while (d < R) { d += 12; if (bulletBlocked(x + dx * d, y + dy * d)) { d -= 6; break } } pts.push([x + dx * Math.min(d, R), y + dy * Math.min(d, R)]) }
+  const pts = conePts(x, y, a, half, R);
   c.save(); c.globalCompositeOperation = op; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath();
   const gr = c.createRadialGradient(x, y, 8, x, y, R); gr.addColorStop(0, `rgba(255,255,255,${alpha})`); gr.addColorStop(.7, `rgba(255,255,255,${alpha * .6})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fill(); c.restore();
 }
@@ -523,7 +545,7 @@ function paintLight(c, op, vx, vy, vw, vh) {
   c.restore();
   // фонарики
   const ops = S.ents.filter(e => (e.team === 'op' || e.team === 'cap') && !e.dead && e.light !== 0 && !(e.team === 'cap' && S.carrying));
-  for (const e of ops) { if (e === S.player && !S.flashlight) { } else if (e !== S.player || S.flashlight) cone(c, e.x, e.y, e.a, e === S.player ? .42 : .34, e === S.player ? 430 : 320, op, e === S.player ? .98 : .8); c.save(); c.globalCompositeOperation = op; const g3 = c.createRadialGradient(e.x, e.y, 2, e.x, e.y, 90); g3.addColorStop(0, 'rgba(255,255,255,.55)'); g3.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g3; c.beginPath(); c.arc(e.x, e.y, 90, 0, 7); c.fill(); c.restore() }
+  for (const e of ops) { if (e.x < vx - 440 || e.x > vx + vw + 440 || e.y < vy - 440 || e.y > vy + vh + 440) continue; if (e === S.player && !S.flashlight) { } else if (e !== S.player || S.flashlight) cone(c, e.x, e.y, e.a, e === S.player ? .42 : .34, e === S.player ? 430 : 320, op, e === S.player ? .98 : .8); c.save(); c.globalCompositeOperation = op; const g3 = c.createRadialGradient(e.x, e.y, 2, e.x, e.y, 90); g3.addColorStop(0, 'rgba(255,255,255,.55)'); g3.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g3; c.beginPath(); c.arc(e.x, e.y, 90, 0, 7); c.fill(); c.restore() }
   for (const g of S.gas) { }
   for (const b of S.booms) { c.save(); c.globalCompositeOperation = op; c.fillStyle = `rgba(255,255,255,${Math.min(1, b.t * 3)})`; c.beginPath(); c.arc(b.x, b.y, b.r * 1.6, 0, 7); c.fill(); c.restore() }
 }
@@ -548,15 +570,17 @@ function render() {
   for (const b of S.blood) { c.fillStyle = 'rgba(120,10,10,.75)'; c.beginPath(); c.arc(b.x, b.y, b.r, 0, 7); c.fill() }
   // газ
   for (const gs of S.gas) { const k = Math.min(1, gs.t / 3); for (let i = 0; i < 9; i++) { const an = i * .7 + S.time * .25, rr2 = gs.r * (.35 + (i % 3) * .28); c.fillStyle = `rgba(210,220,190,${.16 * k})`; c.beginPath(); c.arc(gs.x + Math.cos(an) * rr2 * .55, gs.y + Math.sin(an) * rr2 * .55, gs.r * .5, 0, 7); c.fill() } }
+  // лужи крови под телами (растут)
+  if (S.pools) for (const p of S.pools) { if (p.r < p.max) p.r += .06; if (p.x < vx - 30 || p.x > vx + vw + 30 || p.y < vy - 30 || p.y > vy + vh + 30) continue; c.fillStyle = 'rgba(70,6,6,.82)'; c.beginPath(); c.ellipse(p.x, p.y, p.r, p.r * .78, p.a, 0, 7); c.fill(); c.fillStyle = 'rgba(120,14,14,.5)'; c.beginPath(); c.ellipse(p.x - p.r * .15, p.y - p.r * .12, p.r * .6, p.r * .42, p.a, 0, 7); c.fill() }
   // трупы и тела
-  for (const e of S.ents) if (e.dead && !e.hidden) drawMan(c, e);
+  for (const e of S.ents) if (e.dead && !e.hidden && e.x > vx - 60 && e.x < vx + vw + 60 && e.y > vy - 60 && e.y < vy + vh + 60) drawMan(c, e);
   // видимость и живые
   const viewers = S.ents.filter(e => (e.team === 'op' || e.team === 'cap') && !e.dead);
   for (const e of S.ents) {
     if (e.dead || e.hidden || (S.carrying && e === pl)) continue; let a = 1;
     if (e.team === 'tr' || e.team === 'civ') { let seen = false, lit = false; for (const v of viewers) { if (dist(v, e) < 700 && los(v.x, v.y, e.x, e.y, 720)) { seen = true; break } } if (!seen && !S.showAll) continue; if (S.minimap && e.team === 'tr' && !seen) continue; a = indoor(e.x, e.y) ? (hyp(e.x - pl.x, e.y - pl.y) < 300 ? .95 : .8) : 1 }
     if (e.team === 'cap' && S.carrying) { continue }
-    c.globalAlpha = a; if ((e.team === 'cap' || e.team === 'op' && e !== pl) && e.down) drawCapBody(c, e, false); else drawMan(c, e); c.globalAlpha = 1;
+    c.globalAlpha = a; if (e.team === 'cap' && e.down) drawCapBody(c, e, false); else drawMan(c, e); c.globalAlpha = 1;
     if (e.sayT > 0 && e.say && e.team !== 'op' && e.team !== 'cap') { c.font = '12px Consolas'; c.textAlign = 'center'; const tw = c.measureText(e.say).width; c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(e.x - tw / 2 - 4, e.y - 34, tw + 8, 16); c.fillStyle = '#ffd9a0'; c.fillText(e.say, e.x, e.y - 22) }
   }
   if (S.carrying && S.cap) { drawMan(c, Object.assign(pl, { carryPose: 1 })); drawCapBody(c, Object.assign(S.cap, { x: pl.x + Math.cos(pl.a) * 28, y: pl.y + Math.sin(pl.a) * 28 }), true) } else pl.carryPose = 0;

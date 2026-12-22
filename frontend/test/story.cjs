@@ -38,7 +38,7 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,q.url.split('?')[0]);if
  await E(()=>Story.stop());await E(()=>Story.startNoCut());await w(2500);await pg.keyboard.press('Digit1');await w(300);await pg.keyboard.press('Space');await w(600);
  const roles=await E(()=>Story.get().ents.filter(e=>e.role).map(e=>e.name+':'+e.role).sort().join());
  assert.equal(roles,'Бык:breach,Дым:medic,Скала:cmd,Сова:recon,Фантом:lead','roles');
- await E(()=>{const s=Story.get(),b=s.ents.find(e=>e.name==='Бык'),d=s.ents.find(e=>e.name==='Дым');d.x=b.x+400;d.y=b.y;Story.api.kill(b,null);window.__b=b});
+ await E(()=>{const s=Story.get(),b=s.ents.find(e=>e.name==='Бык'),d=s.ents.find(e=>e.name==='Дым');d.x=b.x+400;d.y=b.y;s.woundChance=1;Story.api.kill(b,null);s.woundChance=undefined;window.__b=b});
  assert.ok(await E(()=>__b.down&&!__b.dead&&__b.bleed),'mate is wounded, not dead');
  await w(9000);assert.ok(await E(()=>!__b.down&&!__b.dead),'medic revived the wounded mate');
  // без медика раненый истекает кровью
