@@ -126,6 +126,10 @@ function drawProp(c, p) {
   const rc = (a, b, ww, hh, col) => { c.fillStyle = col; c.fillRect(x + a, y + b, ww, hh) };
   c.save();
   switch (p.kind) {
+    case 'tree': { const cx = x + w / 2, cy = y + h / 2; for (const [r, k] of [[w * .95, '#1d3a18'], [w * .65, '#28501f'], [w * .32, '#346128']]) { c.fillStyle = k; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.fill() } break }
+    case 'hut': rc(0, 0, w, h, '#5a3d24'); for (let i = 8; i < h; i += 14) rc(0, i, w, 3, '#3f2a18'); rc(0, 0, w, 8, '#2e1f12'); rc(w / 2 - 14, h - 8, 28, 8, '#c9a35a'); break;
+    case 'tree': { const cx = x + w / 2, cy = y + h / 2; for (const [r, k] of [[w * .95, '#1d3a18'], [w * .65, '#28501f'], [w * .32, '#346128']]) { c.fillStyle = k; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.fill() } break }
+    case 'hut': rc(0, 0, w, h, '#5a3d24'); for (let i = 8; i < h; i += 14) rc(0, i, w, 3, '#3f2a18'); rc(0, 0, w, 8, '#2e1f12'); rc(w / 2 - 14, h - 8, 28, 8, '#c9a35a'); break;
     case 'counter': rc(0, 0, w, h, '#5b4a38'); rc(2, 2, w - 4, h - 6, '#c9b99a'); for (let i = 0; i < 3; i++) { rc(10 + i * (w / 3), 4, 14, 8, '#1a1f26'); rc(12 + i * (w / 3), 6, 10, 4, ['#3b6f8f', '#2a4a60', '#3b6f8f'][(i + p.v) % 3]) } rc(0, h - 4, w, 4, '#3a2e22'); break;
     case 'bench': rc(0, 0, w, h, '#2b3038'); for (let i = 0; i < w / 18; i++) rc(i * 18 + 2, 2, 14, h - 4, '#3f6788'); rc(0, h - 3, w, 3, '#1a1d22'); break;
     case 'gate': rc(0, 0, w, h, '#47505c'); rc(4, 4, w - 8, h - 14, '#9fb0bf'); rc(w / 2 - 10, 6, 20, 8, '#1b2a3a'); break;
@@ -709,7 +713,7 @@ Story.newState = newState;
 Story.ui = hide => { const b = document.getElementById('mwf-bar'); if (b) b.style.display = hide ? 'none' : '' };
 Story.begin = function (missionIdx, section, flags) {
   const M = Story.missions[missionIdx]; if (!M) return;
-  const keep = flags || (S ? S.flags : {}); mk = buildMap(); renderStatic(mk); S = newState(); S.flags = Object.assign({}, keep); S.missionIdx = missionIdx; S.section = section || 0; S.map = mk;
+  const keep = flags || (S ? S.flags : {}); mk = (M.map || buildMap)(buildMap); renderStatic(mk); S = newState(); S.flags = Object.assign({}, keep); S.missionIdx = missionIdx; S.section = section || 0; S.map = mk;
   M.setup(S, Story, section || 0);
   hook(); Story.ui(1); Story.active = 1; st = 'story'; pn.style.display = 'none';
   S.cam.x = S.player.x; S.cam.y = S.player.y; S.fade = 1.2; S.fadeDir = -1;
