@@ -217,7 +217,7 @@ const SC = [
 const cut = Story.cutscene = {
   active: 0, t: 0, i: 0, fired: new Set(), done: null, skipT: 0, last: 0,
   play(done) {
-    audio(); this.active = 1; this.t = 0; this.i = 0; this.fired.clear(); this.done = done; seed = 7; dust.length = 0; this.skipT = 0; this.ended = 0; st = 'story'; pn.style.display = 'none'; music.stop();
+    audio(); this.active = 1; this.t = 0; this.i = 0; this.fired.clear(); this.done = done; seed = 7; dust.length = 0; this.skipT = 0; this.ended = 0; st = 'story'; pn.style.display = 'none'; Story.ui(1); music.stop();
     if (!this.hookKey) { this.hookKey = 1; addEventListener('keydown', e => { if (cut.active && (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter')) cut.skip() }); cv.addEventListener('mousedown', () => { if (cut.active) cut.skipT = cut.skipT + .0 }) }
   },
   skip() { if (!this.active || this.ended) return; this.ended = 1; this.fin = 1; this.tf = 0 },

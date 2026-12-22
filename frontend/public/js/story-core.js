@@ -90,19 +90,20 @@ function buildMap() {
   // ----- пост охраны -----
   P(72, 30, 8, 1.2, 'desk'); P(72, 36, 6, 1.2, 'desk'); P(82, 30, 1, 5, 'rack');
   // ----- лётное поле -----
-  // самолёты (большие), техника — укрытия
+  // самолёты (большие) на дальнем плане; вдоль южной кромки перрона — техника-укрытия
   P(8, 6, 17, 5, 'plane', { v: 0, cover: 1 });
   P(35, 3, 17, 5, 'plane', { v: 1, cover: 1 });
-  P(70, 2, 4, 3, 'hangar'); // заглушка вышки (визуально)
-  P(60, 18.2, 4, 2, 'stairs', { cover: 1 }); // трап
-  P(52.5, 14, 2, 5, 'cart', { cover: 1 }); P(52.5, 8.5, 2, 4, 'cart', { cover: 1 });
-  P(45, 10.5, 2.4, 2.4, 'engine', { cover: 1 });
-  P(34, 14, 7, 3, 'fueltruck', { cover: 1 });
-  P(27, 18, 3, 1.6, 'cart', { cover: 1 }); P(25, 12.5, 2, 2, 'engine', { cover: 1 });
-  P(18, 15, 5, 2.4, 'policecar', { cover: 1, v: 0 });
-  P(15, 11, 2.4, 5, 'barrier', { cover: 1 }); P(15, 18.5, 2.4, 3.5, 'policecar', { cover: 1, v: 1 });
+  P(70, 2, 4, 3, 'hangar', { low: 1 }); // вышка (визуально, пули не блокирует)
+  P(60, 18.6, 3.4, 3.6, 'stairs', { cover: 1 }); // трап
+  P(49, 18.4, 7, 3.6, 'fueltruck', { cover: 1 });
+  P(38, 19, 2, 3.4, 'cart', { cover: 1 });
+  P(29, 18.6, 2.6, 3.2, 'engine', { cover: 1 });
+  P(21, 19.2, 2, 3, 'cart', { cover: 1 });
+  P(45, 9, 2, 2, 'cart', { cover: 1 }); P(24, 13, 2.4, 2.4, 'engine', { cover: 1 }); // декор в глубине поля
+  // полицейский заслон на западе
+  P(14, 13.5, 2.4, 4.8, 'policecar', { cover: 1, v: 0 }); P(14, 21.2, 2.4, 2.8, 'policecar', { cover: 1, v: 1 }); P(13.2, 12, 1.2, 1.5, 'barrier', { cover: 1 });
   // башня-ангар на северо-востоке (визуально) и дальний забор
-  rect(84, 1, 12, 7, 1); rect(85, 2, 10, 5, 0);
+  rect(84, 1, 12, 7, 1); rect(85, 2, 10, 5, 0); rect(84, 2, 1, 5, 0); // окно снайпера на запад
   return { w, h, t, props, px: w * TS, py: h * TS };
 }
 function solidTile(m, tx, ty) { if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return true; const v = m.t[ty * m.w + tx]; return v === 1 || v === 5 }
@@ -114,6 +115,7 @@ function blocked(x, y, r) {
 }
 Story.blocked = blocked;
 function bulletBlocked(x, y) { if (solidTile(mk, x / TS | 0, y / TS | 0)) return true; return !!propHit(mk, x, y, 0, true) }
+Story.blockedBullet = (x, y) => bulletBlocked(x, y);
 function los(x1, y1, x2, y2, maxd) { const d = hyp(x2 - x1, y2 - y1); if (maxd && d > maxd) return false; const n = Math.ceil(d / 10); for (let i = 1; i < n; i++) { const k = i / n; if (bulletBlocked(x1 + (x2 - x1) * k, y1 + (y2 - y1) * k)) return false } return true }
 Story.los = los;
 const indoor = (x, y) => x > 7 * TS && x < 93 * TS && y > 25 * TS && y < 57 * TS;
@@ -232,7 +234,7 @@ function rayCast(x, y, a, range, ownTeam, noPassCiv) {
   }
   return { x: x + dx * range, y: y + dy * range, d: range };
 }
-function noiseEvent(x, y, r, from) { if (from && from.team === 'op' && r >= 800) S.alarm = 1; for (const e of S.ents) { if (e.dead || e.team !== 'tr') continue; if (e.deaf) continue; if (hyp(e.x - x, e.y - y) < r && (e.state === 'idle' || e.state === 'search') && !e.disg) { e.state = 'search'; e.sx = x; e.sy = y; e.searchT = 8; } if (e.disg && !e.revealed && hyp(e.x - x, e.y - y) < r * .28 && from && from.team === 'op' && los(x, y, e.x, e.y, r)) { reveal(e) } } for (const c of S.ents) { if (c.dead || c.team !== 'civ' || c.disg) continue; if (hyp(c.x - x, c.y - y) < r * .8 && !c.cower) { c.cower = 1; c.panic = 4 } } }
+function noiseEvent(x, y, r, from) { r *= (S.noiseScale || 1); if (from && from.team === 'op' && r >= 800) S.alarm = 1; for (const e of S.ents) { if (e.dead || e.team !== 'tr') continue; if (e.deaf) continue; if (hyp(e.x - x, e.y - y) < r && (e.state === 'idle' || e.state === 'search') && !e.disg) { e.state = 'search'; e.sx = x; e.sy = y; e.searchT = 8; } if (e.disg && !e.revealed && hyp(e.x - x, e.y - y) < r * .28 && from && from.team === 'op' && los(x, y, e.x, e.y, r)) { reveal(e) } } for (const c of S.ents) { if (c.dead || c.team !== 'civ' || c.disg) continue; if (hyp(c.x - x, c.y - y) < r * .8 && !c.cower) { c.cower = 1; c.panic = 4 } } }
 function reveal(e) { if (e.revealed) return; e.revealed = 1; e.team = 'tr'; e.state = 'combat'; e.react = .4; e.w = e.w || 'pist'; e.mag = WP[e.w].mag; e.ammo = 40; e.cower = 0; e.hands = 0; bark(e, pick(['Вы ничего не докажете!', 'Всех заберу с собой!', 'Получайте!'])) }
 Story.reveal = reveal;
 function fireWeapon(e, aimA, isPlayer) {
@@ -529,6 +531,8 @@ function render() {
   // лазерный указатель игрока
   if (!pl.dead && !S.carrying && pl.w === 'famas') { const a = pl.a, mx = pl.x + Math.cos(a) * 54, my = pl.y + Math.sin(a) * 54; const h2 = rayCast(mx, my, a, 700, 'op'); c.strokeStyle = 'rgba(255,40,40,.28)'; c.lineWidth = 1; c.beginPath(); c.moveTo(mx, my); c.lineTo(h2.x, h2.y); c.stroke(); c.fillStyle = '#ff3030'; c.shadowColor = '#f00'; c.shadowBlur = 12; c.beginPath(); c.arc(h2.x, h2.y, 3, 0, 7); c.fill(); c.shadowBlur = 0 }
   for (const e of S.ents) if ((e.team === 'op') && e !== pl && !e.dead && e.w === 'famas' && S.time % 1 < 2) { const mx = e.x + Math.cos(e.a) * 54, my = e.y + Math.sin(e.a) * 54; const h2 = rayCast(mx, my, e.a, 420, 'op'); c.strokeStyle = 'rgba(255,40,40,.14)'; c.beginPath(); c.moveTo(mx, my); c.lineTo(h2.x, h2.y); c.stroke(); c.fillStyle = 'rgba(255,50,50,.7)'; c.beginPath(); c.arc(h2.x, h2.y, 2, 0, 7); c.fill() }
+  for (const o of S.objects) if (!o.done && !o.hidden) { const k = (Math.sin(S.time * 4) + 1) / 2; c.strokeStyle = `rgba(255,224,138,${.4 + k * .5})`; c.lineWidth = 2; c.beginPath(); c.arc(o.x, o.y, 18 + k * 6, 0, 7); c.stroke() }
+  if (S.hintDisg) for (const e of S.ents) if (e.disg && !e.revealed && !e.dead && !e.hidden && los(pl.x, pl.y, e.x, e.y, 520)) { c.strokeStyle = `rgba(255,70,70,${.15 + (Math.sin(S.time * 3 + e.id) + 1) * .08})`; c.lineWidth = 1.5; c.beginPath(); c.arc(e.x, e.y, 17, 0, 7); c.stroke() }
   // 3) затемнение
   if (!S.outdoorOnly) { dctx.setTransform(1, 0, 0, 1, 0, 0); dctx.globalCompositeOperation = 'source-over'; dctx.clearRect(0, 0, w, h); dctx.fillStyle = 'rgba(3,6,11,.62)'; dctx.fillRect(0, 0, w, h); dctx.setTransform(...T); paintLight(dctx, 'destination-out', vx, vy, vw, vh); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(darkC, 0, 0); c.setTransform(...T) }
   // эффект маркеров/снайпер
@@ -548,7 +552,6 @@ function hud(c, w, h) {
   c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(14, h - 74, 270, 60); c.fillStyle = '#2b2f33'; c.fillRect(24, h - 40, 160, 10); c.fillStyle = pl.hp > 40 ? '#4fcf6a' : '#e04040'; c.fillRect(24, h - 40, 160 * Math.max(0, pl.hp) / pl.mhp, 10); c.fillStyle = '#fff'; c.font = '12px Consolas'; c.fillText('Фантом · ' + Math.max(0, pl.hp | 0) + '%', 24, h - 46);
   c.font = 'bold 14px Consolas'; c.fillText((WP[pl.w].n) + '  ' + pl.mag + ' / ' + S.ammo[pl.w], 24, h - 22);
   const gl = [['3', 'ОСКОЛ.', S.gr.frag, 'frag'], ['4', 'СВЕТОШУМ.', S.gr.flash, 'flash'], ['5', 'ГАЗ', S.gr.gas, 'gas']]; c.font = '11px Consolas';
-  gl.forEach((x, i) => { c.fillStyle = S.grSel === x[3] ? '#e6d8a0' : '#8fa0ad'; c.fillText(x[0] + ' ' + x[1] + ' ×' + x[2], 160 + i * 0 + 0, h - 22 - 0) });
   c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(300, h - 74, 330, 60); c.font = '12px Consolas'; gl.forEach((x, i) => { c.fillStyle = S.grSel === x[3] ? '#ffe08a' : '#9fb0bd'; c.fillText(x[0] + '  ' + x[1] + '  ×' + x[2], 312 + i * 104, h - 46) });
   c.fillStyle = '#9fb0bd'; c.fillText('G — бросить · F — фонарь · Q — приказы · E — действие', 312, h - 24); c.fillText('Приказ: ' + ({ follow: 'за мной', hold: 'держать', go: 'вперёд' }[S.order]) + ' · огонь: ' + (S.roe === 'free' ? 'свободно' : 'по приказу'), 312, h - 10 + 0);
   // отряд
@@ -562,6 +565,7 @@ function hud(c, w, h) {
   // прицел
   if (!S.dialog && !S.paused && !S.carrying) { const m = S.mouse ? { x: ms.x, y: ms.y } : null; if (m) { c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1; c.beginPath(); c.arc(m.x, m.y, 9, 0, 7); c.moveTo(m.x - 14, m.y); c.lineTo(m.x - 5, m.y); c.moveTo(m.x + 5, m.y); c.lineTo(m.x + 14, m.y); c.stroke() } }
   if (S.banner) { S.banner.t -= 1 / 60; c.textAlign = 'center'; c.fillStyle = `rgba(0,0,0,${Math.min(.6, S.banner.t)})`; c.fillRect(0, h * .3, w, 90); c.fillStyle = `rgba(255,240,200,${Math.min(1, S.banner.t)})`; c.font = 'bold 34px Consolas'; c.fillText(S.banner.a, w / 2, h * .3 + 42); c.font = '16px Consolas'; c.fillText(S.banner.b || '', w / 2, h * .3 + 70); c.textAlign = 'left'; if (S.banner.t <= 0) S.banner = null }
+  if (S.drawHud) S.drawHud(c, w, h);
   if (S.fade > 0) { c.fillStyle = `rgba(0,0,0,${Math.min(1, S.fade)})`; c.fillRect(0, 0, w, h) }
 }
 
@@ -569,7 +573,7 @@ function hud(c, w, h) {
 function nearestInteract() {
   const pl = S.player; let best = null, bd = 70;
   for (const e of S.ents) { if (e.hidden) continue; const d = dist(e, pl); if (d > bd) continue; if (e.team === 'cap' && e.down && !S.carrying) { best = { e, k: 'carry', txt: 'E — взять капитана' }; bd = d } else if (e.talk && !e.dead) { best = { e, k: 'talk', txt: 'E — говорить: ' + e.name }; bd = d } else if (e.team === 'civ' && !e.dead && !e.talk) { best = { e, k: 'order', txt: 'E — приказ гражданскому' }; bd = d } }
-  for (const o of S.objects) if (!o.done && hyp(o.x - pl.x, o.y - pl.y) < (o.r || 60)) { best = { o, k: 'obj', txt: 'E — ' + o.label }; bd = 0 }
+  for (const o of S.objects) if (!o.done && !o.hidden && hyp(o.x - pl.x, o.y - pl.y) < (o.r || 60)) { best = { o, k: 'obj', txt: 'E — ' + o.label }; bd = 0 }
   return best;
 }
 function openOverlay(html) { let d = document.getElementById('sty'); if (!d) { d = document.createElement('div'); d.id = 'sty'; d.style.cssText = 'position:fixed;left:50%;bottom:34px;transform:translateX(-50%);width:min(820px,94vw);background:rgba(8,12,18,.93);border:1px solid #6a7f93;border-radius:8px;padding:16px 20px;color:#e8eef2;font:15px Consolas,monospace;z-index:20'; document.body.appendChild(d) } d.innerHTML = html; d.style.display = 'block' }
@@ -636,31 +640,35 @@ function newState() {
   return { ents: [], time: 0, subs: [], blood: [], tracers: [], sparks: [], booms: [], parts: [], gren: [], gas: [], scorch: [], objects: [], exits: [], flags: {}, kills: 0, civKilled: 0, civDead: 0, evac: 0, cam: { x: 0, y: 0 }, z: 1, shake: 0, fade: 0, flashlight: true, order: 'follow', roe: 'free', grSel: 'frag', gr: { frag: 2, flash: 2, gas: 3 }, ammo: { famas: 100, m9: 45 }, mags: {}, diff: 1, mateBark: 0, mouse: { x: 0, y: 0 } };
 }
 Story.newState = newState;
+Story.ui = hide => { const b = document.getElementById('mwf-bar'); if (b) b.style.display = hide ? 'none' : '' };
 Story.begin = function (missionIdx, section, flags) {
   const M = Story.missions[missionIdx]; if (!M) return;
   const keep = flags || (S ? S.flags : {}); mk = buildMap(); renderStatic(mk); S = newState(); S.flags = Object.assign({}, keep); S.missionIdx = missionIdx; S.section = section || 0; S.map = mk;
   M.setup(S, Story, section || 0);
-  hook(); Story.active = 1; st = 'story'; pn.style.display = 'none';
+  hook(); Story.ui(1); Story.active = 1; st = 'story'; pn.style.display = 'none';
   S.cam.x = S.player.x; S.cam.y = S.player.y; S.fade = 1.2; S.fadeDir = -1;
 };
 Story.api = { mkE, addE, hurt, kill, bark, sub, reveal, explode, throwGren, los, blocked, WP, rr, pick, stepTo, dist, fireWeapon, startReload };
 Story.retry = function () { const f = S.flags; Story.begin(S.missionIdx, S.checkpoint || 0, f) };
-Story.stop = function () { Story.active = 0; closeOverlay(); if (Story.music) Story.music.stop(); st = 'menu'; S = null; menu() };
+Story.stop = function () { Story.active = 0; Story.ui(0); closeOverlay(); if (Story.music) Story.music.stop(); st = 'menu'; S = null; menu() };
 Story.frame = function (t) {
   const dt0 = Math.min(.05, Math.max(0, ((t || 0) - (Story.last || t || 0)) / 1000)); Story.last = t;
   if (Story.cutscene && Story.cutscene.active) { Story.cutscene.frame(dt0); return }
   if (!S) return; const dt = dt0;
   if (S.fade > 0 && S.fadeDir < 0) { S.fade -= dt * .9; if (S.fade < 0) S.fade = 0 }
-  if (!S.paused && !S.dialog && !S.menuOpen) update(dt); else { S.sinceHurt = S.sinceHurt || 0 }
+  if (!S.paused && !S.dialog && !S.menuOpen) update(dt); else { S.sinceHurt = S.sinceHurt || 0; if (S.pix > 1) S.pix = Math.max(1, S.pix - dt * 7) }
   if (!S.paused) { const it = nearestInteract(); S.prompt = S.carrying ? 'E — опустить капитана' : it ? it.txt : '' }
   render();
+  if (S.pix > 1) pixelate(S.pix);
 };
+let pxC = null;
+function pixelate(k) { const w = cvW(), h = cvH(), tw = Math.max(2, w / k | 0), th = Math.max(2, h / k | 0); if (!pxC) pxC = document.createElement('canvas'); pxC.width = tw; pxC.height = th; const x = pxC.getContext('2d'); x.imageSmoothingEnabled = true; x.drawImage(cv, 0, 0, w, h, 0, 0, tw, th); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(pxC, 0, 0, tw, th, 0, 0, w, h) }
 Story.core = { update, render, hurt, WP };
 // подключение к основному циклу игры
 (function patchLoop() {
   if (typeof window.loop !== 'function') { setTimeout(patchLoop, 50); return }
   if (window.loop.__story) return; const orig = window.loop;
-  const wrapped = function (t) { if (Story.active) { requestAnimationFrame(wrapped); try { Story.frame(t) } catch (e) { console.error('story', e); Story.err = e } return } return orig(t) };
+  const wrapped = function (t) { if (Story.active || (Story.cutscene && Story.cutscene.active)) { requestAnimationFrame(wrapped); try { Story.frame(t) } catch (e) { console.error('story', e); Story.err = e } return } return orig(t) };
   wrapped.__story = 1; window.loop = wrapped;
 })();
 })();

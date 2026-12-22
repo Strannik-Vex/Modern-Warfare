@@ -20,7 +20,7 @@ function setup(S, Story, section) {
   S.noiseScale = 1; S.checkpoint = section;
   // тайловые координаты точек
   S.exits = [{ x: 48 * TS, y: 59 * TS }, { x: 22.5 * TS, y: 22 * TS }, { x: 67.5 * TS, y: 22 * TS }];
-  S.sniperPos = { x: 90 * TS, y: 4.5 * TS };
+  S.sniperPos = { x: 85.6 * TS, y: 4.5 * TS };
   const start = section === 0 ? tp(47.5, 61) : tp(67.5, 25.5);
   S.player = op(S, { tx: 0, ty: 0, x: start[0], y: start[1], name: 'Фантом', gr: null, a: -1.57 }); S.player.mag = 25; S.player.w = 'famas'; S.player.mhp = 100;
   const bx = start[0], by = start[1];
@@ -188,8 +188,8 @@ function setupExterior(S) {
   S.player.x = 67.5 * TS; S.player.y = 23.6 * TS; S.player.a = -1.57; for (const e of S.ents) if (e.team === 'op' && e !== S.player) { e.x = 66 * TS + rr(-40, 40); e.y = 24.6 * TS + rr(0, 30); e.hx = e.x; e.hy = e.y }
   S.order = 'follow'; S.roe = 'hold'; S.sniper = { cd: 2.5, tel: 0, target: null }; S.script = scriptSnipe; S.obj = 'Донесите капитана до полицейского заслона на западе'; S.objSub = 'E — взять капитана · укрытия: самолёты, тележки, техника'; S.sniperGlint = 99; setupSnipeFx(S); S.pix = 14;
 }
-const COVERS = [[62, 22], [56, 17], [46, 13], [37, 18], [30, 11], [22, 16]];
-const FINAL = { x: 17 * TS, y: 19.5 * TS };
+const COVERS = [[59.2, 20.4], [47.4, 20.2], [36.8, 20.7], [27.6, 20.2], [19.8, 20.7]];
+const FINAL = { x: 11.6 * TS, y: 19.8 * TS };
 function setupSnipeFx(S) {
   for (const e of S.ents) if (e.team === 'op' && e !== S.player) { e.immortal = 1 } S.drawWorldFx = c => {
     const t = S.time; // блик снайпера
