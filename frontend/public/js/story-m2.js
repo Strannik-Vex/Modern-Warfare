@@ -10,28 +10,6 @@ const L = (x, y, a, b, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap 
 const T = (s, y = H - 60, size = 20) => { g.font = size + 'px monospace'; g.textAlign = 'center'; R(W / 2 - g.measureText(s).width / 2 - 10, y - size, g.measureText(s).width + 20, size * 1.5, '#000a'); g.fillStyle = '#eee'; g.fillText(s, W / 2, y) };
 function hand(x, y, blood) { L(x, H + 80, x, y, 90, '#27333f'); C(x, y, 52, '#c99a72'); for (let i = -2; i < 2; i++) L(x + i * 24 + 12, y, x + i * 30 + 15, y - 85, 21, '#c99a72'); if (blood) for (let i = 0; i < 14; i++) C(x + Math.sin(i * 7) * 45, y - 30 + Math.cos(i * 5) * 55, 5 + i % 5 * 2, '#8b0b0bcc') }
 
-// --- нож: анимация от первого лица, игра на паузе ---
-function knifeDraw(t) {
-  R(0, 0, W, H, '#05070ad0'); const s = Math.min(1, t / .45), x = W / 2 + (1 - s) * W * .4;
-  C(W / 2, H * .38, 90, '#161b20'); R(W / 2 - 150, H * .5, 300, H, '#161b20');
-  L(x, H * .56, x - 120, H * .47, 22, '#cfd6dc'); hand(x + 60, H * .66, t > .5);
-  if (t > .45) for (let i = 0; i < 60; i++) { const a = i * 2.4, d = (t - .45) * (90 + i * 7); C(W / 2 + Math.cos(a) * d, H * .48 + Math.sin(a) * d * .6 + (t - .45) ** 2 * 250, 3 + i % 6, '#a10d0d') }
-}
-let knife = 0;
-addEventListener('keydown', ev => {
-  if (ev.code !== 'KeyV' || knife || !Story.active) return;
-  const S = Story.get(); if (!S || S.menuOpen || !S.player || S.player.dead) return;
-  const p = S.player, e = S.ents.find(e => { if (e.team !== 'tr' || e.dead || e.hidden || (e.disg && !e.revealed)) return false; const d = hyp(p.x - e.x, p.y - e.y); return d < 46 && Math.cos(Math.atan2(p.y - e.y, p.x - e.x) - e.a) < -.35 });
-  if (!e) return;
-  Story.api.kill(e, p, 'knife'); knife = { t: 0, last: performance.now() }; screen();
-});
-const frame = Story.frame;
-Story.frame = t => {
-  if (!knife) return frame(t);
-  const n = performance.now(); knife.t += Math.min(.05, (n - knife.last) / 1000); knife.last = n; knifeDraw(knife.t);
-  if (knife.t > 1.6) { knife = 0; cv.remove() }
-};
-
 // --- миссия 2 ---
 let M = null; const K = {}; let mx = 0, my = 0, click = 0;
 const on = (ev, f) => addEventListener(ev, e => { if (M) { f(e); e.stopImmediatePropagation(); e.preventDefault() } }, true);
