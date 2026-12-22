@@ -201,6 +201,55 @@ function sceneAirport(t, T) {
   p.strokeStyle = '#ff5050'; p.lineWidth = 1 / sc * 1.4; p.strokeRect(190, 90, 70, 26); p.restore(); scan(.18); hudFrame('ТЕРМИНАЛ 2', 'ВХОД: ЮГ · ГРУППА ВЫСАЖИВАЕТСЯ', t); vign(.55);
 }
 
+// ---------- финал: вертолёт, вид от первого лица ----------
+function opr(x, y, o) { // боец, сидящий лицом к зрителю
+  o = o || {}; const c = o.c || '#2a3036';
+  R(x - 11, y + 20, 8, 22, '#1b2024'); R(x + 3, y + 20, 8, 22, '#1b2024'); R(x - 12, y + 40, 10, 4, '#0c0e10'); R(x + 2, y + 40, 10, 4, '#0c0e10');
+  R(x - 13, y - 2, 26, 26, c); R(x - 10, y + 2, 20, 8, '#3a434b'); R(x - 5, y + 12, 10, 6, '#3a434b'); R(x - 15, y + 2, 4, 18, c); R(x + 11, y + 2, 4, 18, c);
+  R(x - 8, y - 14, 16, 14, '#b58a68'); R(x - 10, y - 20, 20, 9, '#232a2f'); R(x - 11, y - 14, 22, 3, '#232a2f'); R(x - 6, y - 8, 12, 2, '#111'); R(x - 5, y - 5, 3, 1, '#222'); R(x + 2, y - 5, 3, 1, '#222');
+}
+function sceneOutro(t) {
+  const sway = Math.sin(t * 1.7) * 1.6, shk = Math.sin(t * 31) * .5 + Math.sin(t * 19) * .4;
+  const pan = clamp((t - 6) / 2.4, 0, 1), tilt = clamp((t - 10.2) / 2.4, 0, 1), dx = lerp(0, 92, ease(pan)), dy = lerp(0, 150, ease(tilt));
+  p.save(); p.translate(((-dx + sway) | 0), ((-dy + shk) | 0));
+  // небо в проёме двери (мир: x 230..520)
+  const sk = p.createLinearGradient(0, 0, 0, 250); sk.addColorStop(0, '#2d3f66'); sk.addColorStop(.55, '#d98c5a'); sk.addColorStop(1, '#f1c27a'); p.fillStyle = sk; p.fillRect(236, 0, 300, 250);
+  for (let i = 0; i < 6; i++) { const cx = ((i * 97 - t * (28 + i * 5)) % 360 + 360) % 360 + 200, cy = 40 + i * 26; p.globalAlpha = .45; R(cx, cy, 46 + i * 6, 6, '#f6d9b8'); R(cx + 10, cy - 3, 30, 4, '#f6d9b8'); p.globalAlpha = 1 }
+  // земля внизу: ночной Париж в огнях
+  R(236, 250, 300, 200, '#10131c');
+  for (let i = 0; i < 70; i++) { const gx = 236 + (i * 53) % 300, gy = 252 + (i * 37) % 160; R(gx, gy, 2, 2, i % 5 === 0 ? '#ffd27a' : i % 3 === 0 ? '#6a7a99' : '#3d4660') }
+  for (let i = 0; i < 5; i++) R(236 + i * 60, 262 + i * 24, 300, 2, '#232a3d'); R(330, 250, 6, 200, '#1b2234');
+  // кабина: задняя стена и пол
+  R(0, 0, 236, 330, '#1c2125'); R(0, 0, 236, 12, '#2a3036'); for (let y = 24; y < 200; y += 26) R(0, y, 236, 2, '#15191c'); R(40, 30, 60, 40, '#262c32'); R(46, 36, 48, 28, '#0e1114'); R(250 + 190, 0, 100, 330, '#1c2125');
+  R(0, 190, 236, 140, '#15181b'); R(236, 190, 300, 6, '#2a3036'); R(236, 196, 300, 3, '#0d0f11');
+  R(236, 0, 6, 196, '#2a3036'); R(236, 0, 300, 5, '#2a3036');
+  // скамья и бойцы напротив
+  R(30, 128, 206, 8, '#2f363c'); R(30, 136, 206, 4, '#14181b'); opr(70, 96, { c: '#2a3036' }); opr(140, 96, { c: '#272e33' });
+  // курильщик (Бык) у двери
+  const bx = 205, by = 96, T = t;
+  R(bx - 30, 128, 60, 8, '#2f363c'); R(bx - 30, 136, 60, 4, '#14181b'); opr(bx, by, { c: '#2c343a' });
+  // рука с сигарой
+  const toMouth = clamp((T - 2.6) / 1.0, 0, 1), away = clamp((T - 9.3) / .9, 0, 1), puff = (T > 5.2 && T < 6.4) ? Math.sin((T - 5.2) * 5) : 0;
+  let hx = lerp(bx + 15, bx + 4, ease(toMouth)), hy = lerp(by + 20, by - 2, ease(toMouth)); if (T > 4.8 && T < 7.6) { hy += puff * -1.5 } hx = lerp(hx, bx + 70, ease(away)); hy = lerp(hy, by + 8, ease(away));
+  const dropped = T > 10.2; R(bx + 10, by + 12, 6, 12, '#2c343a'); if (!dropped) { R(hx, hy, 6, 6, '#c9a27e'); R(hx + 1, hy + 1, 12, 3, '#6b3f1f'); if (T > 4.4) { const g = .6 + .4 * Math.sin(T * 9); R(hx + 13, hy + 1, 2, 3, `rgb(${255},${(120 + g * 90) | 0},40)`) } } else R(hx, hy, 6, 6, '#c9a27e');
+  // зажигалка: вспышка и свет на лице
+  if (T > 3.6 && T < 4.7) { const f = Math.sin((T - 3.6) * 3) ; const rg = p.createRadialGradient(bx + 4, by - 4, 2, bx + 4, by - 4, 46); rg.addColorStop(0, `rgba(255,170,60,${.55 * f})`); rg.addColorStop(1, 'rgba(255,120,20,0)'); p.fillStyle = rg; p.fillRect(bx - 50, by - 50, 110, 110); R(bx + 6, by - 6, 3, 5 + f * 3, '#ffc85a'); R(bx + 6, by - 3, 3, 2, '#fff2b0') }
+  // дым
+  for (let i = 0; i < 26; i++) { const age = T - 5.0 - i * .22; if (age < 0 || age > 3.6) continue; const px2 = bx + 4 + age * 26 + Math.sin(i * 2.1 + age * 2) * 5, py2 = by - 10 - age * 14; p.globalAlpha = .35 * (1 - age / 3.6); R(px2, py2, 6 + age * 3, 4 + age * 2, '#c9ccd0'); p.globalAlpha = 1 }
+  // падающий окурок (виден в окне вида вниз)
+  if (dropped) { const a = T - 10.2, ex = bx + 70 + a * 8, ey = by + 8 + a * a * 70 + a * 20, sz = Math.max(2, 5 - a * 1.2); p.globalAlpha = Math.max(0, 1 - a / 2.3); R(ex, ey, sz + 2, sz, '#ff8a2a'); R(ex - 1, ey - 1, sz, sz, '#ffd27a'); for (let k = 1; k < 8; k++) { p.globalAlpha = Math.max(0, (1 - a / 2.3) * (.5 - k * .06)); R(ex - 1 - k * 1.2, ey - k * 5, 1, 4, '#ff7a20') } p.globalAlpha = 1 }
+  p.restore();
+  // свои руки и оружие внизу кадра (первое лицо)
+  const hy2 = 190 + Math.sin(t * 1.7) * 1.5 + shk;
+  R(120, hy2 + 10, 150, 40, '#232a2f'); R(150, hy2 - 8, 120, 14, '#14181b'); R(160, hy2 - 12, 70, 6, '#2c3238'); R(232, hy2 - 10, 24, 3, '#b83030');
+  R(112, hy2 - 2, 34, 20, '#1a1f23'); R(114, hy2 - 4, 30, 8, '#c9a27e'); R(236, hy2 - 4, 34, 20, '#1a1f23'); R(238, hy2 - 6, 30, 8, '#c9a27e');
+  // оттенок: рассвет + виньетка
+  p.globalAlpha = .12; R(0, 0, PW, PH, '#ff9a50'); p.globalAlpha = 1; vign(.7);
+  if (t > 12.3) { p.globalAlpha = clamp((t - 12.3) / .8, 0, 1); R(0, 0, PW, PH, '#000'); p.globalAlpha = 1 }
+  if (t > 13.0) { p.globalAlpha = clamp((t - 13.0) / 1, 0, 1); p.fillStyle = '#dfe6ea'; p.font = 'bold 14px Consolas'; p.textAlign = 'center'; p.fillText('МИССИЯ 1 ВЫПОЛНЕНА', PW / 2, PH / 2 - 2); p.font = '9px Consolas'; p.fillStyle = '#8aa'; p.fillText('GIGN · «Фантом»', PW / 2, PH / 2 + 12); p.textAlign = 'left'; p.globalAlpha = 1 }
+}
+const OUTRO = [{ d: 15.5, fn: sceneOutro, mark: [[0, 'rotor'], [0, 'musicO'], [3.6, 'click'], [3.9, 'flame'], [5.3, 'puff'], [6.6, 'rotor'], [10.2, 'drop'], [11.5, 'rotor']] }];
+
 // ---------- прогон ролика ----------
 const SC = [
   { d: 4.6, fn: sceneExterior, mark: [[0.2, 'plane']] },
@@ -216,8 +265,8 @@ const SC = [
 ];
 const cut = Story.cutscene = {
   active: 0, t: 0, i: 0, fired: new Set(), done: null, skipT: 0, last: 0,
-  play(done) {
-    audio(); this.active = 1; this.t = 0; this.i = 0; this.fired.clear(); this.done = done; seed = 7; dust.length = 0; this.skipT = 0; this.ended = 0; st = 'story'; pn.style.display = 'none'; Story.ui(1); music.stop();
+  play(done, which) {
+    this.sc = which === 'outro' ? OUTRO : SC; audio(); this.active = 1; this.t = 0; this.i = 0; this.fired.clear(); this.done = done; seed = 7; dust.length = 0; this.skipT = 0; this.ended = 0; st = 'story'; pn.style.display = 'none'; Story.ui(1); music.stop();
     if (!this.hookKey) { this.hookKey = 1; addEventListener('keydown', e => { if (cut.active && (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter')) cut.skip() }); cv.addEventListener('mousedown', () => { if (cut.active) cut.skipT = cut.skipT + .0 }) }
   },
   skip() { if (!this.active || this.ended) return; this.ended = 1; this.fin = 1; this.tf = 0 },
@@ -233,19 +282,24 @@ const cut = Story.cutscene = {
     else if (k === 'rotor') { for (let i = 0; i < 60; i++) nz(t + i * .09, .07, 130 + i, 1, .05 + Math.min(.12, i * .003), 'lowpass') }
     else if (k === 'catch') { nz(t, .06, 900, 2, .09) }
     else if (k === 'whoosh') { nz(t, .9, 300, .7, .22, 'bandpass', 3000); tn(t, .3, 1400, 1400, .05, 'square') }
+    else if (k === 'click') { nz(t, .02, 4200, 4, .12, 'highpass'); nz(t + .12, .02, 3600, 4, .1, 'highpass') }
+    else if (k === 'flame') { nz(t, .9, 2400, .6, .05, 'highpass') }
+    else if (k === 'puff') { nz(t, 1.1, 500, .6, .06, 'lowpass', 160) }
+    else if (k === 'drop') { tn(t, 2.2, 900, 120, .035, 'sine'); music.setLevel(1) }
+    else if (k === 'musicO') { music.start(1); music.setLevel(1) }
     else if (k === 'music2') { music.setLevel(3) } else if (k === 'music3') { music.setLevel(3) }
   },
   keyClicks(local) { },
   frame(dt) {
-    p.setTransform(1, 0, 0, 1, 0, 0); p.imageSmoothingEnabled = false; this.t += dt; let ft = this.t, acc = 0, i = 0; for (; i < SC.length; i++) { if (ft < SC[i].d) break; ft -= SC[i].d }
+    p.setTransform(1, 0, 0, 1, 0, 0); p.imageSmoothingEnabled = false; this.t += dt; const SCN = this.sc || SC; let ft = this.t, acc = 0, i = 0; for (; i < SCN.length; i++) { if (ft < SCN[i].d) break; ft -= SCN[i].d }
     if (this.fin) { this.tf += dt; if (this.tf > .9) { this.active = 0; try { music.stop() } catch (e) { } this.done && this.done(); return } }
-    if (i >= SC.length) { this.skip(); i = SC.length - 1; ft = SC[i].d }
-    const sc = SC[i]; if (this.i !== i) { this.i = i; } for (const [mt, k] of sc.mark) { const key = i + ':' + k; if (ft >= mt && !this.fired.has(key)) { this.fired.add(key); this.event(k) } }
+    if (i >= SCN.length) { this.skip(); i = SCN.length - 1; ft = SCN[i].d }
+    const sc = SCN[i]; if (this.i !== i) { this.i = i; } for (const [mt, k] of sc.mark) { const key = i + ':' + k; if (ft >= mt && !this.fired.has(key)) { this.fired.add(key); this.event(k) } }
     // стук клавиш в сцене охраны
-    if (i === 2 && ft > 6 && ft < 8.4) { const n = Math.floor((ft - 6) * 11); if (n !== this.kn) { this.kn = n; if (AC) nz(AC.currentTime, .03, 2800 + (n % 3) * 300, 3, .07) } }
+    if (SCN === SC && i === 2 && ft > 6 && ft < 8.4) { const n = Math.floor((ft - 6) * 11); if (n !== this.kn) { this.kn = n; if (AC) nz(AC.currentTime, .03, 2800 + (n % 3) * 300, 3, .07) } }
     p.globalAlpha = 1; sc.fn(ft, dt); bars();
     // переходы между сценами
-    const fi = clamp(ft / .5, 0, 1), fo = clamp((sc.d - ft) / .5, 0, 1), last = i === SC.length - 1; let a = 1 - Math.min(fi, last ? 1 : fo); if (i === 0) a = 1 - Math.min(clamp(ft / 1.2, 0, 1), fo); if (!(i >= 6 && i < 9) && a > 0) { p.fillStyle = `rgba(0,0,0,${a})`; p.fillRect(0, 0, PW, PH) } else if (i >= 6 && i < 9 && fo < 1) { p.fillStyle = `rgba(10,27,38,${1 - fo})`; p.fillRect(0, 0, PW, PH) }
+    const fi = clamp(ft / .5, 0, 1), fo = clamp((sc.d - ft) / .5, 0, 1), last = i === SCN.length - 1; let a = 1 - Math.min(fi, last ? 1 : fo); if (i === 0) a = 1 - Math.min(clamp(ft / 1.2, 0, 1), fo); if (!(SCN === SC && i >= 6 && i < 9) && a > 0) { p.fillStyle = `rgba(0,0,0,${a})`; p.fillRect(0, 0, PW, PH) } else if (SCN === SC && i >= 6 && i < 9 && fo < 1) { p.fillStyle = `rgba(10,27,38,${1 - fo})`; p.fillRect(0, 0, PW, PH) }
     if (last && ft > sc.d - 1.2) { p.fillStyle = `rgba(0,0,0,${clamp((ft - (sc.d - 1.2)) / 1.0, 0, 1)})`; p.fillRect(0, 0, PW, PH) }
     if (this.fin) { p.fillStyle = `rgba(0,0,0,${clamp(this.tf / .8, 0, 1)})`; p.fillRect(0, 0, PW, PH) }
     // вывод на экран

@@ -249,7 +249,7 @@ function endMission(S) {
     { t: '(молча передать капитана медикам)', next: nxt1 },
   ] });
   function nxt1(S) { return { who: 'Ирен (медик)', col: '#ddd', text: S.flags.reportedSniper ? 'Держим его. Пулевое в плечо и бок — жить будет, если не опоздаем. Ваш рапорт про снайпера уже ушёл на крышу — нас прикроют.' : 'Давление падает, но он стабилен. Ещё минут десять — и было бы поздно. Вы его вытащили, сержант.', choices: [{ t: 'Он обязан выжить, Ирен.', next: nxt2 }, { t: 'Кукловод ещё на свободе.', next: nxt2, fn: S => { S.flags.vowRevenge = 1 } }] } }
-  function nxt2(S) { return { who: 'Комиссар Годен', col: '#8af', text: S.flags.vowRevenge ? 'Мы его найдём. Это лишь первая точка — по нашим данным, у него в Париже есть ещё. Отдохните, Фантом. Скоро вы нам понадобитесь снова.' : 'Хорошая работа, группа. Но если это лишь начало — завтра нам понадобится вся ваша выдержка.', done: S => showResult(S) } }
+  function nxt2(S) { return { who: 'Комиссар Годен', col: '#8af', text: S.flags.vowRevenge ? 'Мы его найдём. Это лишь первая точка — по нашим данным, у него в Париже есть ещё. Отдохните, Фантом. Скоро вы нам понадобитесь снова.' : 'Хорошая работа, группа. Но если это лишь начало — завтра нам понадобится вся ваша выдержка.', done: S => Story.cutscene.play(() => showResult(S), 'outro') } }
 }
 function showResult(S) {
   S.menuOpen = 1; const rating = ['С', 'B', 'A', 'A', 'S'][Math.min(4, S.grade)]; let el = document.getElementById('sty'); if (!el) { el = document.createElement('div'); el.id = 'sty'; document.body.appendChild(el) }

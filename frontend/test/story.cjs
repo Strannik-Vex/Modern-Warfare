@@ -31,8 +31,9 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,q.url.split('?')[0]);if
  assert.ok(await E(()=>Story.get().carrying),'carrying captain');
  for(const [x,y] of [[59.2,20.4],[47.4,20.2],[36.8,20.7],[27.6,20.2],[19.8,20.7],[11.8,19.8]]){await E(()=>0);await pg.evaluate(([x,y])=>{const s=Story.get();s.player.x=x*32;s.player.y=y*32;s.player.hp=100},[x,y]);await w(2200);if(await E(()=>Story.get().phase==='end'))break}
  assert.equal(await E(()=>Story.get().phase),'end','delivered captain');
+ await E(()=>{const o=Story.cutscene.play;window.__outro=0;Story.cutscene.play=function(d,k){if(k==='outro')window.__outro=1;return o.call(this,d,k)}});
  for(let i=0;i<5;i++){if(await E(()=>!!Story.get().dialog)){const ch=await E(()=>!!(Story.get().dialog.choices&&Story.get().dialog.choices.length));await pg.keyboard.press(ch?'Digit1':'Space');await w(500)}}
- await w(800);assert.ok(await E(()=>!!document.getElementById('stmenu')),'result screen');
+ await w(800);assert.ok(await E(()=>window.__outro),'helicopter outro played');await E(()=>Story.cutscene.skip());await w(2000);assert.ok(await E(()=>!!document.getElementById('stmenu')),'result screen');
  // ранения, кровотечение, роли, огонь по своим
  await E(()=>Story.stop());await E(()=>Story.startNoCut());await w(2500);await pg.keyboard.press('Digit1');await w(300);await pg.keyboard.press('Space');await w(600);
  const roles=await E(()=>Story.get().ents.filter(e=>e.role).map(e=>e.name+':'+e.role).sort().join());
@@ -56,5 +57,5 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,q.url.split('?')[0]);if
  await E(()=>{const s=Story.get();s.fail='тест'});await w(800);assert.ok(await E(()=>!!document.getElementById('strt')),'fail overlay');
  await E(()=>{document.getElementById('strt').click()});await w(1500);assert.ok(await E(()=>Story.active&&!Story.get().fail),'retry restarts');
  assert.deepEqual(errs,[],'no JS errors');
- await b.close();srv.close();console.log('STORY PASS: cutscene, mission 1 start-to-finish, result screen, wounds/bleeding/medic/roles, fail+retry');
+ await b.close();srv.close();console.log('STORY PASS: cutscene, mission 1 start-to-finish, helicopter outro, result screen, wounds/bleeding/medic/roles, fail+retry');
 })().catch(e=>{console.error(e);process.exit(1)});

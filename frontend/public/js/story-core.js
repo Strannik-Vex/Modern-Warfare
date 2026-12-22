@@ -236,12 +236,13 @@ function rayCast(x, y, a, range, ownTeam, noPassCiv, ff) {
   const dx = Math.cos(a), dy = Math.sin(a), step = 6; let d = 0;
   while (d < range) {
     d += step; const px = x + dx * d, py = y + dy * d;
-    if (bulletBlocked(px, py)) return { x: px - dx * 3, y: py - dy * 3, wall: 1, d };
+    const wallHere = bulletBlocked(px, py);
     for (const e of S.ents) {
       if (e.dead || e.immortal && false || e.hidden) continue; if (e.team === ownTeam && ownTeam !== 'tr' && !(ff && e !== S.player)) continue; if (ownTeam === 'tr' && e.team === 'tr') continue;
       if ((ownTeam === 'op' || ownTeam === 'cap') && (e.team === 'op' || e.team === 'cap') && !(ff && e !== S.player)) continue;
-      if (Math.abs(e.x - px) < 12 && Math.abs(e.y - py) < 12 && hyp(e.x - px, e.y - py) < (e.cower ? 9 : 11.5)) return { x: px, y: py, ent: e, d };
+      if (Math.abs(e.x - px) < 12 && Math.abs(e.y - py) < 12 && hyp(e.x - px, e.y - py) < (e.cower ? 9 : 11.5) && (!wallHere || bulletBlocked(e.x, e.y))) return { x: px, y: py, ent: e, d };
     }
+    if (wallHere) return { x: px - dx * 3, y: py - dy * 3, wall: 1, d };
   }
   return { x: x + dx * range, y: y + dy * range, d: range };
 }
