@@ -42,6 +42,7 @@ function quit() { M = null; cv.remove() }
 function next(p) { M.ph = p; M.t = 0; if (p === 3) { quit(); Story.begin(1, 0, {}) } }
 function end(win, why) { M.ph = 8; M.t = 0; M.win = win; M.why = why }
 
+function man(x, y, a, col) { g.save(); g.translate(x, y); g.rotate(a); C(-2, 0, 13, col); L(2, 9, 16, 6, 6, '#c99a72'); L(6, 5, 30, 4, 5, '#111'); C(2, 0, 8, '#1d2730'); g.restore() }
 function heli(t) {
   R(0, 0, W, H, '#6f8aa3');
   if (t < 9) { // салон
@@ -87,43 +88,72 @@ Story.startM2 = () => overlay(0);
 
 // --- игровая часть на движке миссии 1 ---
 const TS = 32, BLUE = '#1b2a3a';
+// вытянутое извилистое ущелье
+const cy = x => 20 + 9 * Math.sin((x - 22) / 24), END = 212;
 function map(base) {
-  const m = base(), w = m.w, h = m.h; m.t.fill(7); m.props.length = 0; m.sunbeams = [];
-  for (let x = 0; x < w; x++) for (let y = 31; y < 35; y++) m.t[y * w + x] = 4; // тропа
-  for (let y = 0; y < h; y++) for (let x = 93; x < w; x++) m.t[y * w + x] = 5;   // обрыв
+  const m = base(), w = 222, h = 40, t = new Uint8Array(w * h).fill(9);
+  Object.assign(m, { w, h, t, px: w * TS, py: h * TS, props: [], sunbeams: [] });
+  for (let x = 1; x < w - 1; x++) for (let y = 1; y < h - 1; y++) {
+    const d = y - cy(x), half = x > 205 ? 6 : 8 + 2 * Math.sin(x / 9);
+    if (Math.abs(d) < half) t[y * w + x] = x > END + 2 ? 5 : Math.abs(d) < 2 ? 4 : 7;
+  }
   const P = (x, y, ww, hh, kind) => m.props.push({ x: x * TS, y: y * TS, w: ww * TS, h: hh * TS, kind, low: 0, cover: 1 });
-  P(3, 25, 6, 4, 'hut'); P(10, 36, 2.4, 2.8, 'policecar');
-  for (let i = 0; i < 260; i++) { const x = 2 + (i * 37 % 89), y = 14 + (i * 53 % 38) + (i % 3) * .3; if (y < 29 || y > 36) if (!(x < 14 && y > 22 && y < 41)) P(x, y, 1.2, 1.2, 'tree') }
+  P(5, cy(5) - 7, 6, 4, 'hut'); P(11, cy(11) + 3, 2.4, 2.8, 'policecar');
+  for (let x = 30; x < 206; x += 3) for (const k of [0, 1]) P(x + k, cy(x) + (k ? 1 : -1) * (3 + (x * 7 + k * 3) % 4), 1.2, 1.2, 'tree');
   return m;
+}
+// напряжённая музыка: басовый пульс и тревожные ноты
+let au = null, beat = null;
+function music(on) {
+  clearInterval(beat); beat = null; if (!on) return;
+  au = au || new AudioContext(); au.resume(); let i = 0;
+  const note = (f, d, v, type) => { const o = au.createOscillator(), g = au.createGain(), n = au.currentTime; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.001, n + d); o.connect(g).connect(au.destination); o.start(n); o.stop(n + d) };
+  beat = setInterval(() => {
+    if (!Story.active) return music(0);
+    const S = Story.get(); if (!S || S.fail || S.menuOpen) return;
+    note([55, 55, 58.3, 55, 55, 55, 65.4, 62][i % 8], .22, .12, 'sawtooth');
+    if (i % 4 === 0) note(41, .3, .25, 'sine');
+    if (i % 16 > 11) note(440 + (i % 2) * 26, .15, .04, 'square');
+    i++;
+  }, 210);
 }
 function setup(S, api, section) {
   const add = (team, name, x, y, o) => Story.api.addE(Object.assign({ team, name, x: x * TS, y: y * TS, a: 0, sp: 118, w: 'famas', col: BLUE, armor: 1, hp: 100, mhp: 100, ammo: 120, gr: { frag: 0, flash: 0, gas: 0 } }, o));
   S.checkpoint = section; S.outdoorOnly = 1; S.flashlight = false; S.exits = []; S.map.sunbeams = []; S.sniperPos = { x: 0, y: 0 };
   const x0 = section ? 15 : 9;
-  S.player = add('op', 'Фантом', x0, 33, { role: 'lead', gr: null }); S.player.mag = 25;
-  S.cap = add('op', 'Скала', x0 - 1.5, 32, { role: 'cmd', slot: 0 });
-  const ally = add('op', 'Бык', x0 - 1.5, 34.5, { role: 'breach', slot: 1 });
+  S.player = add('op', 'Фантом', x0, cy(x0), { role: 'lead', gr: null }); S.player.mag = 25;
+  S.cap = add('op', 'Скала', x0 - 1.5, cy(x0) - 1, { role: 'cmd', slot: 0 });
+  const ally = add('op', 'Бык', x0 - 1.5, cy(x0) + 1.5, { role: 'breach', slot: 1 });
   const foe = (x, y, o) => add('tr', 'Террорист', x, y, Object.assign({ kind: 'rifle', w: 'ak', col: '#1c1c1f', armor: 0, hp: 70, mhp: 80, ammo: 90, a: Math.PI }, o));
   let deal = null, t = 0, run = 0, shot = 3, med = S.med;
   const startRun = () => {
-    run = 1; t = 80; S.checkpoint = 1;
-    for (let i = 0; i < 9; i++) foe(30 + i * 7, 28 + (i * 5 % 11));
+    run = 1; t = 110; music(1); S.checkpoint = 1;
+    for (let i = 0; i < 12; i++) { const x = 40 + i * 14; foe(x, cy(x) + (i * 5 % 7) - 3) }
     Story.api.sub('Скала', 'СНАЙПЕР! Бегом к эвакуации, за деревьями не достанет!', '#bfe8ff');
   };
   const traders = [];
   if (section) startRun(); else {
-    for (const [x, y] of [[24, 32], [24.5, 34.5]]) traders.push(add('civ', 'Продавец', x, y, { col: '#5a2b20', a: Math.PI }));
-    deal = { h: add('civ', 'Капитан Лафон', 23, 33, { col: '#444', w: null, armor: 0 }), t: 0, paid: 0 };
+    for (const [x, y] of [[24, 19], [24.5, 21.5]]) traders.push(add('civ', 'Продавец', x, y, { col: '#5a2b20', a: Math.PI }));
+    deal = { h: add('civ', 'Капитан Лафон', 23, 20, { col: '#444', w: null, armor: 0 }), t: 0, paid: 0 };
     S.obj = 'Подойдите к продавцам и нажмите T — передать деньги';
   }
   const bag = deal && deal.h;
-  S.drawHud = (c, w, h) => { if (!bag || bag.dead) return; const x = (bag.x - S.cam.x) * S.z + w / 2, y = (bag.y - S.cam.y) * S.z + h / 2; c.fillStyle = '#b59a6a'; c.beginPath(); c.arc(x, y, 8 * S.z, 0, 7); c.fill() };
+  S.drawHud = (c, w, h) => {
+    if (run) { // маркер эвакуации и стрелка к нему
+      const X = (END * TS - S.cam.x) * S.z + w / 2, Y = (cy(END) * TS - S.cam.y) * S.z + h / 2, k = (Math.sin(S.time * 6) + 1) / 2;
+      const on = X > 40 && X < w - 40 && Y > 40 && Y < h - 40, x = Math.max(60, Math.min(w - 60, X)), y = Math.max(90, Math.min(h - 130, Y));
+      c.save(); c.shadowColor = '#3f8'; c.shadowBlur = 25; c.strokeStyle = c.fillStyle = `rgba(80,255,140,${.6 + .4 * k})`; c.lineWidth = 4;
+      if (on) for (const r of [20, 36 + 14 * k]) { c.beginPath(); c.arc(X, Y, r, 0, 7); c.stroke() }
+      else { c.translate(x, y); c.rotate(Math.atan2(Y - y, X - x)); c.beginPath(); c.moveTo(22, 0); c.lineTo(-10, -14); c.lineTo(-10, 14); c.fill(); c.rotate(-Math.atan2(Y - y, X - x)); c.translate(-x, -y) }
+      c.font = 'bold 15px monospace'; c.textAlign = 'center'; c.fillText('ЭВАКУАЦИЯ', x, y - 30); c.restore();
+    }
+    if (!bag || bag.dead) return; const x = (bag.x - S.cam.x) * S.z + w / 2, y = (bag.y - S.cam.y) * S.z + h / 2; c.fillStyle = '#b59a6a'; c.beginPath(); c.arc(x, y, 8 * S.z, 0, 7); c.fill() };
   S.script = dt => {
     if (deal) {
       const h = deal.h, p = S.player;
       for (const e of traders) { e.x = e.hx || (e.hx = e.x); e.y = e.hy || (e.hy = e.y) }
-      if (!h.dead) { if (!deal.paid) { h.x = 23 * TS; h.y = 33 * TS; if (Math.hypot(p.x - h.x, p.y - h.y) < 90 && keys.KeyT) deal.paid = 1 } else {
-        deal.t += dt; h.x = (23 - Math.min(3, deal.t)) * TS; h.y = 33 * TS; S.obj = 'Деньги приняты. Капитан идёт к нам…';
+      if (!h.dead) { if (!deal.paid) { h.x = 23 * TS; h.y = 20 * TS; if (Math.hypot(p.x - h.x, p.y - h.y) < 90 && keys.KeyT) deal.paid = 1 } else {
+        deal.t += dt; h.x = (23 - Math.min(3, deal.t)) * TS; h.y = 20 * TS; S.obj = 'Деньги приняты. Капитан идёт к нам…';
         if (deal.t > 3) { Story.api.kill(h, null, 'shot'); for (let i = 0; i < 40; i++) S.blood.push({ x: h.x + rr(-30, 30), y: h.y + rr(-20, 20), r: rr(2, 7), t: 60 }); S.shake = 14; for (const e of traders) { e.team = 'tr'; e.kind = 'rifle'; e.w = 'ak'; e.hp = e.mhp = 70; e.ammo = 90; e.mag = 30 } deal.t = 0 } } }
       else { deal.t += dt; if (deal.t > 1.5) { deal = null; startRun() } }
       return;
@@ -131,7 +161,7 @@ function setup(S, api, section) {
     if (!run) return;
     const p = S.player; if (p.dead) return;
     t -= dt; shot -= dt;
-    S.obj = `К обрыву на восток: ${Math.max(0, (93 * TS - p.x) / 20 | 0)} м · взрыв через ${Math.ceil(t)} с · у обрыва Shift + Пробел`;
+    S.obj = `К обрыву по ущелью: ${Math.max(0, (END * TS - p.x) / 20 | 0)} м · взрыв через ${Math.ceil(t)} с · у обрыва Shift + Пробел`;
     if (S.med < med) p.bleeding = 0; med = S.med;
     if (p.bleeding) p.hp -= 2 * dt;
     if (shot <= 0) { shot = 4;
@@ -142,7 +172,7 @@ function setup(S, api, section) {
     }
     if (p.hp <= 0) Story.api.kill(p, null, 'shot');
     if (p.dead) S.fail = 'Фантом погиб.'; else if (t <= 0) S.fail = 'Не успели до взрыва.';
-    else if (p.x > 91 * TS && keys.Space && keys.ShiftLeft) { const a = !ally.dead; Story.active = 0; Story.ui(0); overlay(6, { ally: a }) }
+    else if (p.x > (END - 2) * TS && keys.Space && keys.ShiftLeft) { const a = !ally.dead; Story.active = 0; Story.ui(0); overlay(6, { ally: a }) }
   };
 }
 Story.missions[1] = { name: 'Обмен', map, setup };

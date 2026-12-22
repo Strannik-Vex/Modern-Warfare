@@ -106,7 +106,7 @@ function buildMap() {
   rect(84, 1, 12, 7, 1); rect(85, 2, 10, 5, 0); rect(84, 2, 1, 5, 0); // окно снайпера на запад
   return { w, h, t, props, px: w * TS, py: h * TS };
 }
-function solidTile(m, tx, ty) { if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return true; const v = m.t[ty * m.w + tx]; return v === 1 || v === 5 }
+function solidTile(m, tx, ty) { if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return true; const v = m.t[ty * m.w + tx]; return v === 1 || v === 5 || v === 9 }
 function propHit(m, x, y, r, bulletOnly) { for (const p of m.props) { if (p.kind === 'none' || p.kind === 'plane' && false) continue; if (bulletOnly && p.low) continue; if (x > p.x - r && x < p.x + p.w + r && y > p.y - r && y < p.y + p.h + r) return p } return null }
 function blocked(x, y, r) {
   r = r || 9; const m = mk;
@@ -167,7 +167,7 @@ function drawProp(c, p) {
 }
 function renderStatic(m) {
   const cv1 = document.createElement('canvas'); cv1.width = m.px; cv1.height = m.py; const c = cv1.getContext('2d');
-  const colors = { 0: ['#6f7a86', '#68727e'], 4: ['#4d5155', '#4a4e52'], 6: ['#34373a', '#33363a'], 7: ['#4f7a3a', '#4a7236'], 8: ['#c9c35a', '#c9c35a'], 1: ['#252a31', '#252a31'], 5: ['#7fb2c8', '#7fb2c8'], 3: ['#8b6a3a', '#8b6a3a'], 2: ['#444', '#444'] };
+  const colors = { 0: ['#6f7a86', '#68727e'], 4: ['#4d5155', '#4a4e52'], 6: ['#34373a', '#33363a'], 7: ['#4f7a3a', '#4a7236'], 8: ['#c9c35a', '#c9c35a'], 1: ['#252a31', '#252a31'], 5: ['#7fb2c8', '#7fb2c8'], 3: ['#8b6a3a', '#8b6a3a'], 2: ['#444', '#444'], 9: ['#132510', '#16290f'] };
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
     const v = m.t[y * m.w + x], col = colors[v] || colors[0];
     c.fillStyle = col[(x + y) & 1]; c.fillRect(x * TS, y * TS, TS, TS);
