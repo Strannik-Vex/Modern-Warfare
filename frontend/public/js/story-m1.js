@@ -22,11 +22,12 @@ function setup(S, Story, section) {
   S.exits = [{ x: 48 * TS, y: 59 * TS }, { x: 22.5 * TS, y: 22 * TS }, { x: 67.5 * TS, y: 22 * TS }];
   S.sniperPos = { x: 85.6 * TS, y: 4.5 * TS };
   const start = section === 0 ? tp(47.5, 61) : tp(67.5, 25.5);
-  S.player = op(S, { tx: 0, ty: 0, x: start[0], y: start[1], name: 'Фантом', gr: null, a: -1.57 }); S.player.mag = 25; S.player.w = 'famas'; S.player.mhp = 100;
+  S.player = op(S, { tx: 0, ty: 0, x: start[0], y: start[1], name: 'Фантом', role: 'lead', gr: null, a: -1.57 }); S.player.mag = 25; S.player.w = 'famas'; S.player.mhp = 100;
   const bx = start[0], by = start[1];
-  S.cap = op(S, { team: 'cap', name: 'Скала', x: bx - 36, y: by + 40, slot: 0, mhp: 100, idleLines: ['Спокойно. Дышим ровно.', 'Не торопись, Фантом.'], gr: { frag: 1, flash: 0, gas: 0 } });
+  S.cap = op(S, { team: 'cap', name: 'Скала', role: 'cmd', x: bx - 36, y: by + 40, slot: 0, mhp: 100, idleLines: ['Спокойно. Дышим ровно.', 'Не торопись, Фантом.'], gr: { frag: 1, flash: 0, gas: 0 } });
   const mates = [['Дым', -90, 60, -1], ['Бык', 90, 60, 1], ['Сова', 0, 105, 0]];
-  mates.forEach((m, i) => op(S, { name: m[0], x: bx + m[1], y: by + m[2], slot: i + 1, idleLines: { Дым: ['Слева чисто.', 'Тихо... слишком тихо.'], Бык: ['Здесь никого.', 'Вижу чисто.'], Сова: ['Тыл чист.', 'Пока никого.'] }[m[0]], gr: { frag: 1, flash: 0, gas: 1 } }));
+  const MROLE = { Дым: ['medic', { frag: 0, flash: 0, gas: 1 }], Бык: ['breach', { frag: 1, flash: 2, gas: 0 }], Сова: ['recon', { frag: 0, flash: 0, gas: 0 }] };
+  mates.forEach((m, i) => op(S, { name: m[0], role: MROLE[m[0]][0], x: bx + m[1], y: by + m[2], slot: i + 1, idleLines: { Дым: ['Слева чисто.', 'Тихо... слишком тихо.'], Бык: ['Здесь никого.', 'Вижу чисто.'], Сова: ['Тыл чист.', 'Пока никого.'] }[m[0]], gr: MROLE[m[0]][1] }));
   S.mateBark = 0; S.flashlight = true; S.phase = section === 0 ? 'enter' : 'exit'; S.t0 = 0;
   S.stats = { hostages: 0 }; S.flags.route = S.flags.route || 'short';
   if (section === 0) { spawnInterior(S); S.pix = 16; S.obj = 'Войдите в терминал'; S.objSub = ''; S.script = scriptInterior; S.flags.__briefed = 0 }
@@ -253,7 +254,7 @@ function endMission(S) {
 function showResult(S) {
   S.menuOpen = 1; const rating = ['С', 'B', 'A', 'A', 'S'][Math.min(4, S.grade)]; let el = document.getElementById('sty'); if (!el) { el = document.createElement('div'); el.id = 'sty'; document.body.appendChild(el) }
   el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,92vw);background:rgba(6,10,16,.96);border:1px solid #8aa;border-radius:10px;padding:26px 30px;color:#e8eef2;font:15px Consolas,monospace;z-index:30;text-align:center;display:block';
-  const lines = [`Террористов нейтрализовано: <b>${S.kills}</b>`, `Гражданских погибло: <b>${S.civDead}</b> (по вашей вине: ${S.civKilled})`, `Заложники: <b>${S.flags.hostageLost ? 'есть жертва' : S.flags.hostagesFreed ? 'все освобождены' : 'освобождены'}</b>`, `Пост охраны: <b>${S.flags.cams ? 'взят, камеры подключены' : 'пропущен'}</b>`, `Террористов ушло под видом гражданских: <b>${S.leaked || 0}</b>`, `Капитан Лафон: <b>жив</b> (${Math.max(1, S.cap.hp | 0)}%)`, `Маршрут: <b>${{ short: 'короткий', long: 'длинный', gas: 'под газовой завесой' }[S.flags.route]}</b>`];
+  const lines = [`Террористов нейтрализовано: <b>${S.kills}</b>`, `Гражданских погибло: <b>${S.civDead}</b> (по вашей вине: ${S.civKilled})`, `Заложники: <b>${S.flags.hostageLost ? 'есть жертва' : S.flags.hostagesFreed ? 'все освобождены' : 'освобождены'}</b>`, `Пост охраны: <b>${S.flags.cams ? 'взят, камеры подключены' : 'пропущен'}</b>`, `Террористов ушло под видом гражданских: <b>${S.leaked || 0}</b>`, `Бойцов спасено от гибели: <b>${S.flags.saved || 0}</b>`, `Капитан Лафон: <b>жив</b> (${Math.max(1, S.cap.hp | 0)}%)`, `Маршрут: <b>${{ short: 'короткий', long: 'длинный', gas: 'под газовой завесой' }[S.flags.route]}</b>`];
   el.innerHTML = `<div style="font-size:12px;color:#8aa;letter-spacing:3px">МИССИЯ 1 ВЫПОЛНЕНА</div><div style="font-size:26px;margin:6px 0 12px">ТИШИНА В ТЕРМИНАЛЕ 2</div><div style="text-align:left;line-height:1.7">${lines.join('<br>')}</div><div style="font-size:34px;margin:14px 0;color:#ffe08a">Оценка: ${rating}</div><div style="color:#9ab;margin-bottom:14px">Продолжение следует… Следующая миссия — скоро.</div><div id="stmenu" style="padding:9px;border:1px solid #6a7f93;cursor:pointer">В главное меню</div>`;
   document.getElementById('stmenu').onclick = () => { el.style.display = 'none'; Story.stop() };
 }

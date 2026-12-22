@@ -33,10 +33,28 @@ const srv=http.createServer((q,r)=>{let f=path.join(root,q.url.split('?')[0]);if
  assert.equal(await E(()=>Story.get().phase),'end','delivered captain');
  for(let i=0;i<5;i++){if(await E(()=>!!Story.get().dialog)){const ch=await E(()=>!!(Story.get().dialog.choices&&Story.get().dialog.choices.length));await pg.keyboard.press(ch?'Digit1':'Space');await w(500)}}
  await w(800);assert.ok(await E(()=>!!document.getElementById('stmenu')),'result screen');
+ // ранения, кровотечение, роли, огонь по своим
+ await E(()=>Story.stop());await E(()=>Story.startNoCut());await w(2500);await pg.keyboard.press('Digit1');await w(300);await pg.keyboard.press('Space');await w(600);
+ const roles=await E(()=>Story.get().ents.filter(e=>e.role).map(e=>e.name+':'+e.role).sort().join());
+ assert.equal(roles,'Бык:breach,Дым:medic,Скала:cmd,Сова:recon,Фантом:lead','roles');
+ await E(()=>{const s=Story.get(),b=s.ents.find(e=>e.name==='Бык'),d=s.ents.find(e=>e.name==='Дым');d.x=b.x+400;d.y=b.y;Story.api.kill(b,null);window.__b=b});
+ assert.ok(await E(()=>__b.down&&!__b.dead&&__b.bleed),'mate is wounded, not dead');
+ await w(9000);assert.ok(await E(()=>!__b.down&&!__b.dead),'medic revived the wounded mate');
+ // без медика раненый истекает кровью
+ await E(()=>{const s=Story.get(),m=s.ents.find(e=>e.name==='Сова'),d=s.ents.find(e=>e.name==='Дым');d.dead=1;Story.api.kill(m,null);m.hp=.3;window.__m=m});
+ await w(3000);assert.ok(await E(()=>__m.dead),'wounded without medic bleeds out');
+ // E поднимает аптечкой
+ await E(()=>{const s=Story.get(),m=s.ents.find(e=>e.name==='Скала');s.player.x=m.x;s.player.y=m.y});
+ // игрок: кровотечение, H, ранение
+ await E(()=>{const p=Story.get().player;Story.api.hurt(p,30,null,'bullet');p.bleed=1;p.hp=60});await w(1500);assert.ok(await E(()=>Story.get().player.hp<60),'player bleeds');
+ await pg.keyboard.press('KeyH');await w(300);assert.ok(await E(()=>!Story.get().player.bleed&&Story.get().player.hp>60),'medkit stops bleeding');
+ await E(()=>{const s=Story.get(),p=s.player;for(const e of s.ents)if(e.team==='op'&&e!==p){e.dead=0;e.down=0;e.hp=100}p.hp=1;Story.api.hurt(p,50,null,'bullet')});
+ assert.ok(await E(()=>Story.get().player.down&&!Story.get().fail),'player is wounded, mission continues');
+ await E(()=>{const s=Story.get(),d=s.ents.find(e=>e.name==='Дым');d.x=s.player.x+120;d.y=s.player.y});await w(6000);assert.ok(await E(()=>!Story.get().player.down),'medic got the player up');
  // провал и повтор
  await E(()=>Story.stop());await E(()=>Story.startNoCut());await w(1500);
  await E(()=>{const s=Story.get();s.fail='тест'});await w(800);assert.ok(await E(()=>!!document.getElementById('strt')),'fail overlay');
  await E(()=>{document.getElementById('strt').click()});await w(1500);assert.ok(await E(()=>Story.active&&!Story.get().fail),'retry restarts');
  assert.deepEqual(errs,[],'no JS errors');
- await b.close();srv.close();console.log('STORY PASS: cutscene, mission 1 start-to-finish, result screen, fail+retry');
+ await b.close();srv.close();console.log('STORY PASS: cutscene, mission 1 start-to-finish, result screen, wounds/bleeding/medic/roles, fail+retry');
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -206,11 +206,22 @@ function hurt(e, d, src, kind) {
   if (e.dead || e.immortal) return; if (e.team === 'op' && e.armor) d *= .72; e.hp -= d; e.hit = .15; sfx('hit', e.x, e.y);
   S.blood.push({ x: e.x + rr(-5, 5), y: e.y + rr(-5, 5), r: rr(2, 5), t: 30 }); if (S.blood.length > 160) S.blood.shift();
   if (e === S.player) { S.hurtFx = .35; S.sinceHurt = 0 }
+  if (e.team === 'op' && !e.bleed && d > (e === S.player ? 5 : 8) && rnd() < (e === S.player ? .4 : .25)) { e.bleed = 1; if (e === S.player) sub('Фантом', 'Кровотечение! H — перевязка.', '#f66') }
+  if (src === S.player && e !== S.player && (e.team === 'op' || e.team === 'cap') && e.hp > 0) bark(e, pick(['Свои! Не стреляй!', 'Эй, это я!', 'Огонь по своим!']), 2);
   if (e.team === 'tr' && e.state === 'idle') { e.state = 'combat'; e.react = .3 }
   if (e.hp <= 0) kill(e, src, kind);
 }
 function kill(e, src, kind) {
-  if (e.dead) return; e.dead = 1; e.hp = 0; e.deadT = 0;
+  if (e.dead) return;
+  if (e.team === 'op' && !e.wounded) {
+    const med = S.ents.find(m => m.role === 'medic' && !m.dead && !m.down && m !== e);
+    if (e === S.player ? !!med : rnd() < .8) {
+      e.wounded = 1; e.down = 1; e.hp = e === S.player ? 16 : 14; e.bleed = 1; e.cd = 0;
+      if (e === S.player) { S.plDownT = 40; sub('Фантом', 'Тяжело ранен! Ждите медика или H — аптечка.', '#f66'); bark(med, 'Держись, Фантом, я иду!', 3) }
+      else { sub('Отряд', e.name + ' тяжело ранен! Нужен медик или аптечка (E).', '#f66'); bark(e, pick(['А-а... я ранен!', 'Меня зацепило!', 'Нужен медик!']), 3) }
+      return;
+    }
+  } e.dead = 1; e.hp = 0; e.deadT = 0;
   if (e.disg && !e.revealed) { S.kills++; e.team = 'tr'; if (S.onKill) S.onKill(e, src) }
   else if (e.team === 'tr') {
     S.kills++; if (e.kind === 'bomber' && kind !== 'gas') { if (rnd() < .6) explode(e.x, e.y, 95, 70, e) } if (e.disg && !e.revealed) { }
@@ -221,14 +232,14 @@ function kill(e, src, kind) {
 }
 const dist = (a, b) => hyp(a.x - b.x, a.y - b.y);
 
-function rayCast(x, y, a, range, ownTeam, noPassCiv) {
+function rayCast(x, y, a, range, ownTeam, noPassCiv, ff) {
   const dx = Math.cos(a), dy = Math.sin(a), step = 6; let d = 0;
   while (d < range) {
     d += step; const px = x + dx * d, py = y + dy * d;
     if (bulletBlocked(px, py)) return { x: px - dx * 3, y: py - dy * 3, wall: 1, d };
     for (const e of S.ents) {
-      if (e.dead || e.immortal && false || e.hidden) continue; if (e.team === ownTeam && ownTeam !== 'tr') continue; if (ownTeam === 'tr' && e.team === 'tr') continue;
-      if ((ownTeam === 'op' || ownTeam === 'cap') && (e.team === 'op' || e.team === 'cap')) continue;
+      if (e.dead || e.immortal && false || e.hidden) continue; if (e.team === ownTeam && ownTeam !== 'tr' && !(ff && e !== S.player)) continue; if (ownTeam === 'tr' && e.team === 'tr') continue;
+      if ((ownTeam === 'op' || ownTeam === 'cap') && (e.team === 'op' || e.team === 'cap') && !(ff && e !== S.player)) continue;
       if (Math.abs(e.x - px) < 12 && Math.abs(e.y - py) < 12 && hyp(e.x - px, e.y - py) < (e.cower ? 9 : 11.5)) return { x: px, y: py, ent: e, d };
     }
   }
@@ -245,7 +256,7 @@ function fireWeapon(e, aimA, isPlayer) {
   let spread = w.spread * (e.blind > 0 ? 4 : 1) * (e.gas > 0 ? 3 : 1) * (isPlayer ? (md.r ? .55 : 1) * (S.crouch ? .6 : 1) * (e.moving ? 1.5 : 1) : 1);
   const mx = e.x + Math.cos(aimA) * 22, my = e.y + Math.sin(aimA) * 22;
   for (let i = 0; i < w.pel; i++) {
-    const a = aimA + (rnd() - .5) * 2 * spread; const h = rayCast(mx, my, a, w.range, e.team);
+    const a = aimA + (rnd() - .5) * 2 * spread; const h = rayCast(mx, my, a, w.range, e.team, undefined, isPlayer);
     S.tracers.push({ x1: mx, y1: my, x2: h.x, y2: h.y, t: .06, c: e.team === 'tr' ? '#ffb070' : '#fff0b0' });
     if (h.ent) { hurt(h.ent, w.dmg * (e.team === 'tr' ? S.diff : 1), e, 'bullet') } else if (h.wall) { S.sparks.push({ x: h.x, y: h.y, t: .2 }) }
   }
@@ -338,9 +349,30 @@ function thinkCivil(e, dt) {
   if (e.goal) { if (hyp(e.goal.x - e.x, e.goal.y - e.y) < 30) { if (e.goal.exit) { e.hidden = 1; e.dead = 0; e.evac = 1; S.evac++; if (e.disg && !e.revealed) { S.leaked = (S.leaked || 0) + 1 } } e.goal = null } else stepTo(e, e.goal.x, e.goal.y, e.sp, dt); return }
   if (e.patrol && !e.still) { const p = e.patrol[e.pi || 0]; if (hyp(p[0] - e.x, p[1] - e.y) < 24) { e.wait = (e.wait || 0) + dt; if (e.wait > rr(2, 6)) { e.wait = 0; e.pi = ((e.pi || 0) + 1) % e.patrol.length } } else stepTo(e, p[0], p[1], 40, dt) }
 }
+const ROLES = { cmd: 'командир', medic: 'медик', breach: 'штурмовик', recon: 'разведчик', lead: 'ведущий' };
+Story.ROLES = ROLES;
+function medicThink(e, dt) {
+  if (e.role !== 'medic') return 0;
+  let best = null, bs = -1e9; const hold = S.order === 'hold';
+  for (const o of S.ents) { if (o === e || o.dead || o.team !== 'op') continue; const sc = o.down ? 3 : o.bleed ? 2 : o.hp < o.mhp * .45 ? 1 : 0; if (!sc) continue; const d = dist(e, o); if (d > (hold ? 220 : 600)) continue; const v = sc * 1000 - d; if (v > bs) { bs = v; best = o } }
+  if (!best) return 0;
+  e.a = angTo(e.a, Math.atan2(best.y - e.y, best.x - e.x), dt * 8);
+  if (dist(e, best) > 34) { stepTo(e, best.x, best.y, e.sp * 1.4, dt); e.healT = 0; return 1 }
+  e.healT = (e.healT || 0) + dt;
+  if (e.healT > (best.down ? 2.5 : 1.5)) { e.healT = 0; best.bleed = 0; if (best.down) { best.down = 0; best.hp = 45; S.flags.saved = (S.flags.saved || 0) + 1 } else best.hp = Math.min(best.mhp, best.hp + 30); bark(e, pick(['Держись, брат.', 'Перевязал, вставай.', 'Дыши, живой.', 'Готов, в строй.']), 2.5) }
+  return 1
+}
+function roleThink(e, dt, t) {
+  if (e.role === 'breach' && t && (e.gr?.flash ?? 0) > 0 && S.time > (e.fT || 0)) {
+    const d = dist(e, t); if (d > 150 && d < 420 && foesNear(e, t, 160) >= 2 && los(e.x, e.y, t.x, t.y, 440)) { e.gr.flash--; e.fT = S.time + 14; bark(e, 'Флешка!', 2); throwGren(e, 'flash', t.x, t.y) }
+  }
+  if (e.role === 'recon') for (const o of S.ents) { if (!o.disg || o.revealed || o.dead || o.marked) continue; if (dist(e, o) < 380 && los(e.x, e.y, o.x, o.y, 400) && rnd() < dt * .6) { o.marked = 1; bark(e, pick(['Командир, вон тот «пассажир» — на поясе что-то есть.', 'Тот гражданский нервничает. Приглядись.']), 3.5) } }
+}
+function foesNear(e, t, r) { let n = 0; for (const o of S.ents) if (!o.dead && o.team === t.team && hyp(o.x - t.x, o.y - t.y) < r) n++; return n }
 function thinkMate(e, dt) {
+  if (medicThink(e, dt)) return;
   e.moving = 0; if (e.cd > 0) e.cd -= dt; if (e.rl > 0) { e.rl -= dt; if (e.rl <= 0) finishReload(e) } if (e.blind > 0) e.blind -= dt;
-  const pl = S.player, foes = opponentsOf(e); const t = nearestVisible(e, foes, 780, 1.4);
+  const pl = S.player, foes = opponentsOf(e); const t = nearestVisible(e, foes, e.role === 'recon' ? 1050 : 780, 1.4); roleThink(e, dt, t);
   if (t) { e.tgt = t; e.a = angTo(e.a, Math.atan2(t.y - e.y, t.x - e.x), dt * 12); if (S.roe === 'free' || e.tgt.kind === 'bomber' || t.state === 'combat') { if (e.react === undefined) e.react = .35 + rnd() * .3; e.react -= dt; if (e.react <= 0 && Math.abs(Math.atan2(Math.sin(Math.atan2(t.y - e.y, t.x - e.x) - e.a), Math.cos(Math.atan2(t.y - e.y, t.x - e.x) - e.a))) < .2) { fireWeapon(e, Math.atan2(t.y - e.y, t.x - e.x), false); if (e.mag <= 0) startReload(e) } } if (S.mateBark < S.time && rnd() < dt * .3) { S.mateBark = S.time + 6; bark(e, pick(['Контакт!', 'Вижу цель!', 'Противник!', 'Стреляю!'])) } }
   else e.react = undefined;
   let tx, ty, sp = e.sp;
@@ -367,16 +399,17 @@ function update(dt) {
   // игрок
   if (!pl.dead) {
     const mdx = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0), mdy = (K.KeyS ? 1 : 0) - (K.KeyW ? 1 : 0); const sprint = K.ShiftLeft && !S.carrying && !(md.r);
-    let sp = sprint ? 205 : 140; if (md.r) sp = 80; if (S.crouch) sp = Math.min(sp, 70); if (S.carrying) sp = 96;
+    let sp = sprint ? 205 : 140; if (md.r) sp = 80; if (pl.down) sp = 34; if (S.crouch) sp = Math.min(sp, 70); if (S.carrying) sp = 96;
     const l = hyp(mdx, mdy) || 1; pl.moving = 0; if (mdx || mdy) { moveE(pl, mdx / l * sp, mdy / l * sp, dt); if (S.time - (S.stepT || 0) > (sprint ? .22 : .34)) { S.stepT = S.time; sfx('step', pl.x, pl.y) } }
     S.mouse = { x: S.cam.x + (ms.x - cvW() / 2) / S.z, y: S.cam.y + (ms.y - cvH() / 2) / S.z };
     pl.a = Math.atan2(S.mouse.y - pl.y, S.mouse.x - pl.x);
     if (pl.cd > 0) pl.cd -= dt; if (pl.rl > 0) { pl.rl -= dt; if (pl.rl <= 0) finishReload(pl) }
-    if (!S.dialog && !S.paused && !S.carrying && md.l && !S.menuOpen) { const w = WP[pl.w]; if (w.auto === undefined || true) { if (w === WP.m9 || w === WP.shot) { if (md.f) { fireWeapon(pl, pl.a, true); md.f = 0 } } else fireWeapon(pl, pl.a, true) } }
+    if (!S.dialog && !S.paused && !S.carrying && !pl.down && md.l && !S.menuOpen) { const w = WP[pl.w]; if (w.auto === undefined || true) { if (w === WP.m9 || w === WP.shot) { if (md.f) { fireWeapon(pl, pl.a, true); md.f = 0 } } else fireWeapon(pl, pl.a, true) } }
     if (!md.l) md.f = 0;
     if (pl.rl <= 0 && pl.mag <= 0 && S.ammo[pl.w] <= 0) { S.ammo[pl.w] = WP[pl.w].mag * 2; sub('Бык', 'Держи магазины, Фантом!', '#bfe8ff') }
     if (S.carrying && S.cap) { S.cap.hp -= dt * (S.capBleed || .35); if (S.cap.hp <= 0) kill(S.cap) }
-    S.sinceHurt = (S.sinceHurt || 0) + dt; if (S.sinceHurt > 5 && pl.hp < pl.mhp && !S.noRegen) pl.hp = Math.min(pl.mhp, pl.hp + dt * 4);
+    S.sinceHurt = (S.sinceHurt || 0) + dt; if (pl.down) { S.plDownT -= dt; if (S.plDownT <= 0) { pl.bleed = 0; kill(pl, null) } }
+    if (S.sinceHurt > 5 && pl.hp < pl.mhp && !S.noRegen && !pl.bleed && !pl.down) pl.hp = Math.min(pl.mhp, pl.hp + dt * 4);
   }
   // гранаты
   for (let i = S.gren.length - 1; i >= 0; i--) { const gn = S.gren[i]; gn.t += dt; const k = Math.min(1, gn.t / gn.dur); const nx = gn.x + (gn.tx - gn.x) * Math.min(1, dt / Math.max(.01, gn.dur - gn.t + dt)); if (!bulletBlocked(nx, gn.y + (gn.ty - gn.y) * Math.min(1, dt / Math.max(.01, gn.dur - gn.t + dt)))) { gn.y += (gn.ty - gn.y) * Math.min(1, dt / Math.max(.01, gn.dur - gn.t + dt)); gn.x = nx } else { gn.tx = gn.x; gn.ty = gn.y } gn.fuse -= dt; if (gn.fuse <= 0) { detonate(gn); S.gren.splice(i, 1) } }
@@ -384,6 +417,8 @@ function update(dt) {
   for (const e of S.ents) {
     if (e.dead) { e.deadT += dt; continue } if (e.hidden) continue;
     if (e.hp < 60 && e.hp < e.mhp && (e.moving || e.down) && (e.bdT = (e.bdT || 0) - dt) <= 0) { e.bdT = .35; S.blood.push({ x: e.x + rr(-4, 4), y: e.y + rr(-4, 4), r: rr(2, 4), t: 30 }); if (S.blood.length > 160) S.blood.shift() }
+    if (e.team === 'op' && e.bleed) { e.hp -= dt * (e.down ? .3 : e === pl ? .7 : .25); if (e.hp <= 0) { e.bleed = 0; kill(e, null) } if (e.dead) continue }
+    if (e.team === 'op' && e.down && e !== pl) continue;
     if (e.team === 'tr') thinkTerror(e, dt); else if (e.team === 'civ') thinkCivil(e, dt); else if (e.team === 'op' && e !== pl) thinkMate(e, dt); else if (e.team === 'cap') thinkCap(e, dt);
     if (e.team === 'op' && e.hp < e.mhp * .25 && e !== pl && !e.downed) { }
   }
@@ -520,7 +555,7 @@ function render() {
     if (e.dead || e.hidden || (S.carrying && e === pl)) continue; let a = 1;
     if (e.team === 'tr' || e.team === 'civ') { let seen = false, lit = false; for (const v of viewers) { if (dist(v, e) < 700 && los(v.x, v.y, e.x, e.y, 720)) { seen = true; break } } if (!seen && !S.showAll) continue; if (S.minimap && e.team === 'tr' && !seen) continue; a = indoor(e.x, e.y) ? (hyp(e.x - pl.x, e.y - pl.y) < 300 ? .95 : .8) : 1 }
     if (e.team === 'cap' && S.carrying) { continue }
-    c.globalAlpha = a; if (e.team === 'cap' && e.down) drawCapBody(c, e, false); else drawMan(c, e); c.globalAlpha = 1;
+    c.globalAlpha = a; if ((e.team === 'cap' || e.team === 'op' && e !== pl) && e.down) drawCapBody(c, e, false); else drawMan(c, e); c.globalAlpha = 1;
     if (e.sayT > 0 && e.say && e.team !== 'op' && e.team !== 'cap') { c.font = '12px Consolas'; c.textAlign = 'center'; const tw = c.measureText(e.say).width; c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(e.x - tw / 2 - 4, e.y - 34, tw + 8, 16); c.fillStyle = '#ffd9a0'; c.fillText(e.say, e.x, e.y - 22) }
   }
   if (S.carrying && S.cap) { drawMan(c, Object.assign(pl, { carryPose: 1 })); drawCapBody(c, Object.assign(S.cap, { x: pl.x + Math.cos(pl.a) * 28, y: pl.y + Math.sin(pl.a) * 28 }), true) } else pl.carryPose = 0;
@@ -535,7 +570,7 @@ function render() {
   if (!pl.dead && !S.carrying && pl.w === 'famas') { const a = pl.a, mx = pl.x + Math.cos(a) * 54, my = pl.y + Math.sin(a) * 54; const h2 = rayCast(mx, my, a, 700, 'op'); c.strokeStyle = 'rgba(255,40,40,.28)'; c.lineWidth = 1; c.beginPath(); c.moveTo(mx, my); c.lineTo(h2.x, h2.y); c.stroke(); c.fillStyle = '#ff3030'; c.shadowColor = '#f00'; c.shadowBlur = 12; c.beginPath(); c.arc(h2.x, h2.y, 3, 0, 7); c.fill(); c.shadowBlur = 0 }
   for (const e of S.ents) if ((e.team === 'op') && e !== pl && !e.dead && e.w === 'famas' && S.time % 1 < 2) { const mx = e.x + Math.cos(e.a) * 54, my = e.y + Math.sin(e.a) * 54; const h2 = rayCast(mx, my, e.a, 420, 'op'); c.strokeStyle = 'rgba(255,40,40,.14)'; c.beginPath(); c.moveTo(mx, my); c.lineTo(h2.x, h2.y); c.stroke(); c.fillStyle = 'rgba(255,50,50,.7)'; c.beginPath(); c.arc(h2.x, h2.y, 2, 0, 7); c.fill() }
   for (const o of S.objects) if (!o.done && !o.hidden) { const k = (Math.sin(S.time * 4) + 1) / 2; c.strokeStyle = `rgba(255,224,138,${.4 + k * .5})`; c.lineWidth = 2; c.beginPath(); c.arc(o.x, o.y, 18 + k * 6, 0, 7); c.stroke() }
-  if (S.hintDisg) for (const e of S.ents) if (e.disg && !e.revealed && !e.dead && !e.hidden && los(pl.x, pl.y, e.x, e.y, 520)) { c.strokeStyle = `rgba(255,70,70,${.15 + (Math.sin(S.time * 3 + e.id) + 1) * .08})`; c.lineWidth = 1.5; c.beginPath(); c.arc(e.x, e.y, 17, 0, 7); c.stroke() }
+  for (const e of S.ents) if ((S.hintDisg || e.marked) && e.disg && !e.revealed && !e.dead && !e.hidden && los(pl.x, pl.y, e.x, e.y, 520)) { c.strokeStyle = `rgba(255,70,70,${.15 + (Math.sin(S.time * 3 + e.id) + 1) * .08})`; c.lineWidth = 1.5; c.beginPath(); c.arc(e.x, e.y, 17, 0, 7); c.stroke() }
   // 3) затемнение
   if (S.nv) { c.fillStyle = 'rgba(60,255,90,.14)'; c.fillRect(vx, vy, vw, vh) }
   if (!S.outdoorOnly && !S.nv) { dctx.setTransform(1, 0, 0, 1, 0, 0); dctx.globalCompositeOperation = 'source-over'; dctx.clearRect(0, 0, w, h); dctx.fillStyle = 'rgba(3,6,11,.62)'; dctx.fillRect(0, 0, w, h); dctx.setTransform(...T); paintLight(dctx, 'destination-out', vx, vy, vw, vh); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(darkC, 0, 0); c.setTransform(...T) }
@@ -553,13 +588,13 @@ function hud(c, w, h) {
   // цель
   c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(14, 14, 420, 44 + (S.objSub ? 18 : 0)); c.fillStyle = '#e6d8a0'; c.font = 'bold 13px Consolas'; c.fillText('ЗАДАЧА', 24, 33); c.font = '15px Consolas'; c.fillStyle = '#fff'; c.fillText(S.obj || '', 24, 52); if (S.objSub) { c.font = '12px Consolas'; c.fillStyle = '#9fb7c7'; c.fillText(S.objSub, 24, 70) }
   // здоровье
-  c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(14, h - 74, 270, 60); c.fillStyle = '#2b2f33'; c.fillRect(24, h - 40, 160, 10); c.fillStyle = pl.hp > 40 ? '#4fcf6a' : '#e04040'; c.fillRect(24, h - 40, 160 * Math.max(0, pl.hp) / pl.mhp, 10); c.fillStyle = '#fff'; c.font = '12px Consolas'; c.fillText('Фантом · ' + Math.max(0, pl.hp | 0) + '%', 24, h - 46);
+  c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(14, h - 74, 270, 60); c.fillStyle = '#2b2f33'; c.fillRect(24, h - 40, 160, 10); c.fillStyle = pl.hp > 40 ? '#4fcf6a' : '#e04040'; c.fillRect(24, h - 40, 160 * Math.max(0, pl.hp) / pl.mhp, 10); c.fillStyle = '#fff'; c.font = '12px Consolas'; c.fillText('Фантом · ' + ROLES.lead + ' · ' + Math.max(0, pl.hp | 0) + '%', 24, h - 46); if (pl.bleed) { c.fillStyle = '#ff5a5a'; c.fillText('КРОВОТЕЧЕНИЕ', 196, h - 46) }
   c.font = 'bold 14px Consolas'; c.fillText((WP[pl.w].n) + '  ' + pl.mag + ' / ' + S.ammo[pl.w], 24, h - 22);
   const gl = [['3', 'ОСКОЛ.', S.gr.frag, 'frag'], ['4', 'СВЕТОШУМ.', S.gr.flash, 'flash'], ['5', 'ГАЗ', S.gr.gas, 'gas']]; c.font = '11px Consolas';
   c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(300, h - 74, 330, 60); c.font = '12px Consolas'; gl.forEach((x, i) => { c.fillStyle = S.grSel === x[3] ? '#ffe08a' : '#9fb0bd'; c.fillText(x[0] + '  ' + x[1] + '  ×' + x[2], 312 + i * 104, h - 46) });
   c.fillStyle = '#9fb0bd'; c.fillText('G — бросить · F — фонарь · N — ПНВ · C — присесть · H — аптечка (' + S.med + ') · Q — приказы · E — действие', 312, h - 24); c.fillText('Приказ: ' + ({ follow: 'за мной', hold: 'держать', go: 'вперёд' }[S.order]) + ' · огонь: ' + (S.roe === 'free' ? 'свободно' : 'по приказу'), 312, h - 10 + 0);
   // отряд
-  let i = 0; for (const e of S.ents) if (e.team === 'op' && e !== pl || e.team === 'cap') { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(w - 190, 14 + i * 24, 176, 20); c.fillStyle = e.dead ? '#a33' : '#cfe'; c.font = '12px Consolas'; c.fillText(e.name + (e.dead ? ' ✝' : ''), w - 184, 28 + i * 24); c.fillStyle = '#2b2f33'; c.fillRect(w - 80, 20 + i * 24, 60, 7); c.fillStyle = e.hp > 40 ? '#4fcf6a' : '#e04040'; c.fillRect(w - 80, 20 + i * 24, 60 * Math.max(0, e.hp) / e.mhp, 7); i++ }
+  let i = 0; for (const e of S.ents) if (e.team === 'op' && e !== pl || e.team === 'cap') { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(w - 190, 14 + i * 24, 176, 20); c.fillStyle = e.dead ? '#a33' : '#cfe'; c.font = '12px Consolas'; c.fillText(e.name + (e.role ? ' · ' + ROLES[e.role].slice(0, 7) : '') + (e.dead ? ' ✝' : e.down ? ' ✚' : e.bleed ? ' •' : ''), w - 184, 28 + i * 24); c.fillStyle = '#2b2f33'; c.fillRect(w - 80, 20 + i * 24, 60, 7); c.fillStyle = e.hp > 40 ? '#4fcf6a' : '#e04040'; c.fillRect(w - 80, 20 + i * 24, 60 * Math.max(0, e.hp) / e.mhp, 7); i++ }
   // радар (камеры охраны)
   if (S.minimap) { const mw = 190, mh = 125, mx = w - mw - 14, my = 14 + i * 24 + 10; c.fillStyle = 'rgba(0,10,14,.75)'; c.fillRect(mx, my, mw, mh); c.strokeStyle = '#3a6; '; c.strokeRect(mx, my, mw, mh); const k = mw / mk.px; c.fillStyle = 'rgba(80,130,100,.5)'; for (let ty = 24; ty < 58; ty++) for (let tx = 6; tx < 94; tx++) if (mk.t[ty * mk.w + tx] === 1) c.fillRect(mx + tx * TS * k, my + (ty - 20) * TS * k * 1.0 - 0, 1.2, 1.2); for (const e of S.ents) { if (e.dead || e.hidden) continue; if (e.team === 'tr' && !(e.disg && !e.revealed)) { c.fillStyle = '#f44'; c.fillRect(mx + e.x * k - 1, my + (e.y - 20 * TS) * k - 1, 3, 3) } else if (e.team === 'op' || e.team === 'cap') { c.fillStyle = '#5cf'; c.fillRect(mx + e.x * k - 1, my + (e.y - 20 * TS) * k - 1, 3, 3) } } c.fillStyle = '#6fd'; c.font = '10px Consolas'; c.fillText('КАМЕРЫ ОХРАНЫ', mx + 6, my + 12) }
   // подсказка
@@ -576,7 +611,7 @@ function hud(c, w, h) {
 // ---------- ввод, диалоги, приказы ----------
 function nearestInteract() {
   const pl = S.player; let best = null, bd = 70;
-  for (const e of S.ents) { if (e.hidden) continue; const d = dist(e, pl); if (d > bd) continue; if (e.team === 'cap' && e.down && !S.carrying) { best = { e, k: 'carry', txt: 'E — взять капитана' }; bd = d } else if (e.talk && !e.dead) { best = { e, k: 'talk', txt: 'E — говорить: ' + e.name }; bd = d } else if (e.team === 'civ' && !e.dead && !e.talk) { best = { e, k: 'order', txt: 'E — приказ гражданскому' }; bd = d } }
+  for (const e of S.ents) { if (e.hidden) continue; const d = dist(e, pl); if (d > bd) continue; if (e.team === 'op' && e.down && e !== S.player && !e.dead) { best = { e, k: 'revive', txt: 'E — поднять: ' + e.name + ' (аптечек: ' + S.med + ')' }; bd = d } else if (e.team === 'cap' && e.down && !S.carrying) { best = { e, k: 'carry', txt: 'E — взять капитана' }; bd = d } else if (e.talk && !e.dead) { best = { e, k: 'talk', txt: 'E — говорить: ' + e.name }; bd = d } else if (e.team === 'civ' && !e.dead && !e.talk) { best = { e, k: 'order', txt: 'E — приказ гражданскому' }; bd = d } }
   for (const o of S.objects) if (!o.done && !o.hidden && hyp(o.x - pl.x, o.y - pl.y) < (o.r || 60)) { best = { o, k: 'obj', txt: 'E — ' + o.label }; bd = 0 }
   return best;
 }
@@ -612,6 +647,7 @@ function interact() {
   if (S.carrying) { S.carrying = 0; S.cap.x = pl.x + Math.cos(pl.a) * 30; S.cap.y = pl.y + Math.sin(pl.a) * 30; S.cap.down = 1; return }
   if (!it) return; sfx('click');
   if (it.k === 'carry') { S.carrying = 1; bark(S.cap, 'Держи крепче, Фантом...', 2); return }
+  if (it.k === 'revive') { if (S.med <= 0) { sub('Фантом', 'Аптечек нет — нужен медик.', '#ffe08a'); return } S.med--; const m = it.e; m.down = 0; m.bleed = 0; m.hp = 45; S.flags.saved = (S.flags.saved || 0) + 1; bark(m, 'Спасибо, Фантом.', 2.5); return }
   if (it.k === 'talk') { if (it.e.onTalk) it.e.onTalk(it.e, S); return }
   if (it.k === 'order') return civOrder(it.e);
   if (it.k === 'obj') { it.o.done = 1; it.o.fn(S) }
@@ -629,7 +665,7 @@ function hook() {
     if (c === 'Escape') { S.paused = !S.paused; if (S.paused) openOverlay('<div style="text-align:center"><div style="font-size:20px;margin-bottom:10px">ПАУЗА</div><div class="stc" id="stres" style="padding:8px;border:1px solid #46586a;cursor:pointer;margin:4px 0">Продолжить</div><div class="stc" id="stqt" style="padding:8px;border:1px solid #46586a;cursor:pointer;margin:4px 0">Выйти в меню</div></div>'), document.getElementById('stres').onclick = () => { S.paused = false; closeOverlay() }, document.getElementById('stqt').onclick = () => { closeOverlay(); Story.stop() }; else closeOverlay(); return }
     if (S.paused) return;
     if (c === 'KeyR') startReload(S.player); else if (c === 'KeyE') interact(); else if (c === 'KeyF') { S.flashlight = !S.flashlight; sfx('click') } else if (c === 'Digit1') switchW('famas'); else if (c === 'Digit2') switchW('m9'); else if (c === 'Digit3') S.grSel = 'frag'; else if (c === 'Digit4') S.grSel = 'flash'; else if (c === 'Digit5') S.grSel = 'gas'; else if (c === 'KeyQ') orderMenu(); else if (c === 'KeyC') S.crouch = !S.crouch; else if (c === 'KeyN') S.nv = !S.nv;
-    else if (c === 'KeyH') { const p = S.player; if (S.med > 0 && p.hp < p.mhp) { S.med--; p.hp = Math.min(p.mhp, p.hp + 60); sfx('click') } }
+    else if (c === 'KeyH') { const p = S.player; if (S.med > 0 && (p.hp < p.mhp || p.bleed || p.down)) { S.med--; p.bleed = 0; if (p.down) { p.down = 0; p.hp = Math.max(p.hp, 35); sub('Фантом', 'Встаю...', '#bfe8ff') } p.hp = Math.min(p.mhp, p.hp + 60); sfx('click') } }
     else if (c === 'KeyG') { if (S.carrying || S.gr[S.grSel] <= 0) { if (!S.carrying) sub('Фантом', 'Гранаты этого типа закончились.', '#ffe08a'); return } S.gr[S.grSel]--; throwGren(S.player, S.grSel, S.mouse.x, S.mouse.y); sfx('click') }
     else if (c === 'KeyT') { const l = ['frag', 'flash', 'gas']; S.grSel = l[(l.indexOf(S.grSel) + 1) % 3] }
   });
