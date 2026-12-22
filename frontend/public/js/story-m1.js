@@ -149,6 +149,7 @@ function scriptInterior(dt) {
   if (S.tm.hostageTimer > 0) { S.tm.hostageTimer -= dt; if (S.tm.hostageTimer <= 0 && !S.flags.guardsDown) { const h = S.ents.find(x => x.hostage && !x.dead && x.name !== 'Клер (стюардесса)'); if (h) { api.kill(h, null); S.flags.hostageLost = (S.flags.hostageLost || 0) + 1; Story.sub('Кукловод (радио)', 'Я предупреждал. Один выстрел — один билет в никуда.', '#ff7a7a'); S.shake = 10 } S.tm.hostageTimer = 80 } }
   // репликa радио по ходу боя
   const left = leftCount(S);
+  if (left > 0 && !alive(S, e => e.team === 'tr').length) for (const e of alive(S, e => e.disg && !e.revealed)) Story.reveal(e);
   if (!S.tm.radio1 && left <= 12 && S.kills > 3) { S.tm.radio1 = 1; Story.sub('Кукловод (радио)', 'Быстро работаете, сержант. Но терминал — это лишь разминка.', '#ff7a7a') }
   if (!S.tm.radio2 && left <= 4 && S.kills > 10) { S.tm.radio2 = 1; Story.sub('Кукловод (радио)', 'Остались последние. Ну, давайте посмотрим, как вы выйдете наружу.', '#ff7a7a') }
   if (S.t0 % 1 < dt) updateObjective(S);
