@@ -39,51 +39,148 @@ on('keydown', e => { K[e.code] = 1; if (e.code === 'Escape') quit(); if (e.code 
 on('keyup', e => K[e.code] = 0);
 on('mousemove', e => { mx = e.clientX; my = e.clientY }); on('mousedown', () => click = 1); on('mouseup', () => click = 0);
 function quit() { M = null; cv.remove() }
-function next(p) { M.ph = p; M.t = 0; if (p === 3) { quit(); Story.begin(1, 0, {}) } }
+function next(p) { M.ph = p; M.t = 0; M.done = {}; M.pt = []; if (p === 3) { quit(); Story.begin(1, 0, {}) } }
 function end(win, why) { M.ph = 8; M.t = 0; M.win = win; M.why = why }
 
-function man(x, y, a, col) { g.save(); g.translate(x, y); g.rotate(a); C(-2, 0, 13, col); L(2, 9, 16, 6, 6, '#c99a72'); L(6, 5, 30, 4, 5, '#111'); C(2, 0, 8, '#1d2730'); g.restore() }
-function heli(t) {
-  R(0, 0, W, H, '#6f8aa3');
-  if (t < 9) { // салон
-    R(0, H * .15, W, H * .7, '#232b26'); R(W * .3, H * .2, W * .4, H * .45, '#8fb0c8');
-    man(W * .28, H * .7, 0, '#1b2a3a'); const s = t < 5 ? 0 : (t - 5) * 260;
-    C(W * .72, H * .55, 40, '#c99a72'); R(W * .68, H * .62, 80, 150, '#1b2a3a');
-    R(W * .66 - s * .5, H * .55 + s * s / 500, 34, 7, '#eee'); C(W * .66 - s * .5, H * .555 + s * s / 500, 4, '#f70');
-    T(t < 5 ? 'Бык закуривает…' : '…и бросает сигару вниз');
-  } else { // вид сверху: РПГ и штопор
-    R(0, 0, W, H, '#31502c'); const hit = t > 12, a = hit ? (t - 12) ** 2 * 2 : 0, hx = W / 2, hy = H / 2;
-    g.save(); g.translate(hx, hy); g.rotate(a); R(-150, -9, 110, 18, '#3d4a38'); C(20, 0, 55, '#48573f'); L(-120, 0, 160, 0, 8, '#1116'); L(20, -140, 20, 140, 8, '#1116'); if (hit) C(-140, 0, 25 + rnd() * 20, '#f80'); g.restore();
-    const k = Math.min(1, (t - 9) / 3), x = (hx - 140) * k, y = H + (hy - H) * k;
-    for (let i = 0; i < 30; i++) C(x * i / 30, H + (y - H) * i / 30, 5 + (30 - i) * .4, '#ddd9');
-    if (!hit) C(x, y, 7, '#222'); T(hit ? 'Хвост подбит! Нас крутит!' : 'РПГ!');
+// --- звуки (синтез) ---
+const ctx = () => { au = au || new AudioContext(); au.resume(); return au };
+function noise(d, f, v, type = 'lowpass', f2 = f, at = .005) {
+  const a = ctx(), n = a.currentTime, b = a.createBuffer(1, a.sampleRate * d, a.sampleRate), ch = b.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+  const s = a.createBufferSource(), fl = a.createBiquadFilter(), g_ = a.createGain(); s.buffer = b; fl.type = type; fl.frequency.setValueAtTime(f, n); fl.frequency.exponentialRampToValueAtTime(f2, n + d);
+  g_.gain.setValueAtTime(.001, n); g_.gain.exponentialRampToValueAtTime(v, n + at); g_.gain.exponentialRampToValueAtTime(.001, n + d); s.connect(fl).connect(g_).connect(a.destination); s.start();
+}
+function tone(f, f2, d, v, type = 'sine') { const a = ctx(), n = a.currentTime, o = a.createOscillator(), g_ = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(f2, n + d); g_.gain.setValueAtTime(v, n); g_.gain.exponentialRampToValueAtTime(.001, n + d); o.connect(g_).connect(a.destination); o.start(); o.stop(n + d) }
+const boom = () => { noise(2.2, 900, .7, 'lowpass', 60); tone(90, 25, 1.4, .6) };
+const thud = () => { noise(.25, 400, .4, 'lowpass', 80); tone(120, 40, .2, .3) };
+const once = (k, t, at, f) => { if (t >= at && !M.done[k]) { M.done[k] = 1; f() } };
+const every = (k, t, dur, f) => { if (t >= (M.done[k] || 0)) { M.done[k] = t + dur; f() } };
+const rotor = t => every('rot', t, .11, () => noise(.1, 240, .3, 'lowpass', 70));
+
+// --- физика частиц: тяжесть, сопротивление, отскок ---
+function spawn(n, o) { for (let i = 0; i < n; i++) { const a = o.a0 === undefined ? rnd() * TAU : o.a0 + (rnd() - .5) * o.spread, v = o.v * (.3 + rnd()); M.pt.push({ x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: o.g || 0, drag: o.drag || .3, r: o.r * (.5 + rnd()), grow: o.grow || 0, life: o.life * (.5 + rnd()), max: o.life, col: o.col, floor: o.floor }) } }
+function particles(dt) {
+  M.pt = M.pt.filter(p => (p.life -= dt) > 0);
+  for (const p of M.pt) { p.vy += p.g * dt; p.vx *= 1 - p.drag * dt; p.vy *= 1 - p.drag * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.grow * dt; if (p.floor && p.y > p.floor && p.vy > 0) { p.y = p.floor; p.vy *= -.45; p.vx *= .7 } g.globalAlpha = Math.min(1, p.life / p.max * 1.5); C(p.x, p.y, p.r, p.col) }
+  g.globalAlpha = 1;
+}
+const fire = (x, y, n = 3) => { spawn(n, { x, y, v: 60, g: -90, r: 9, grow: 8, life: .5, col: '#ff8a1e' }); spawn(1, { x, y, v: 35, g: -50, r: 10, grow: 30, life: 2, col: '#2b2b2b' }) };
+const blast = (x, y) => { spawn(50, { x, y, v: 420, g: 500, r: 4, life: 1.6, col: '#1b1b1b', floor: H * .95 }); spawn(60, { x, y, v: 260, drag: 2, r: 16, grow: 40, life: 1, col: '#ffa030' }); spawn(30, { x, y, v: 110, g: -40, drag: 1, r: 24, grow: 35, life: 3, col: '#333' }) };
+
+// --- модели ---
+const grad = (y0, y1, a, b) => { const q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, a); q.addColorStop(1, b); return q };
+const poly = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill() };
+function soldier(x, y, s, o = {}) {
+  g.save(); g.translate(x, y); g.rotate(o.rot || 0); g.scale(s * (o.flip ? -1 : 1), s); const w = o.walk || 0, u = o.col || '#2b3a46';
+  for (const k of [-1, 1]) { const q = Math.sin(w) * 14 * k; L(k * 8, 0, k * 10 + q, 34, 13, u); L(k * 10 + q, 34, k * 11 + q * 1.4, 64, 11, u); R(k * 11 + q * 1.4 - 8, 60, 20, 10, '#17130f') }
+  poly([[-20, -52], [20, -52], [15, 4], [-15, 4]], u); poly([[-17, -48], [17, -48], [15, -14], [-15, -14]], '#4a4a32'); for (let i = -1; i < 2; i++) R(i * 11 - 4, -28, 9, 15, '#36361f'); R(-16, -4, 32, 7, '#1c1c14');
+  C(0, -68, 13, o.bag ? '#a8895a' : '#c99a72');
+  if (o.bag) for (let i = -8; i < 9; i += 5) L(i, -80, i + 2, -56, 1, '#6d5433');
+  else { C(0, -73, 15, '#323a30'); R(-15, -74, 30, 6, '#323a30'); R(4, -84, 10, 6, '#111'); R(2, -70, 3, 3, '#222'); R(9, -70, 3, 3, '#222') }
+  L(-17, -44, -4, -20, 11, u); L(-4, -20, 22, -26, 9, u); C(22, -26, 6, '#222');
+  if (o.gun !== false) { L(-2, -24, 48, -32, 6, '#111'); L(12, -26, 10, -10, 6, '#111'); R(18, -40, 14, 6, '#222') }
+  if (o.blood) for (let i = 0; i < 7; i++) C(Math.sin(i * 9) * 13, -40 + i * 7, 2 + i % 3, '#8b0b0b');
+  g.restore();
+}
+function chopper(x, y, a, s, t, dmg) {
+  g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s);
+  poly([[-70, -16], [-235, -10], [-235, 4], [-70, 24]], '#3a4636'); poly([[-222, -8], [-255, -62], [-228, -60], [-200, -6]], '#323d2f');
+  g.fillStyle = grad(-50, 55, '#5b6a52', '#1f271d'); g.beginPath(); g.ellipse(0, 4, 104, 48, 0, 0, TAU); g.fill();
+  poly([[52, -28], [92, -8], [96, 12], [48, 8]], '#9fc4d8'); R(-42, -20, 62, 56, '#0d1110'); soldier(-20, 14, .42); soldier(8, 14, .42, { flip: true });
+  for (const k of [-55, 55]) L(k, 46, k * 1.1, 68, 5, '#222'); L(-90, 70, 92, 70, 6, '#222'); R(-6, -64, 12, 20, '#222');
+  g.globalAlpha = .35; g.beginPath(); g.ellipse(0, -66, 215, 9, 0, 0, TAU); g.fillStyle = '#111'; g.fill(); g.globalAlpha = 1;
+  for (const k of [0, Math.PI / 2]) L(-Math.cos(t * 31 + k) * 210, -66, Math.cos(t * 31 + k) * 210, -66, 5, '#161616');
+  if (!dmg) for (const k of [0, Math.PI / 2]) L(-240 - Math.cos(t * 45 + k) * 34, -38 - Math.sin(t * 45 + k) * 34, -240 + Math.cos(t * 45 + k) * 34, -38 + Math.sin(t * 45 + k) * 34, 4, '#161616');
+  g.restore();
+}
+function humvee(x, y, t, moving) {
+  const b = moving ? Math.sin(t * 19) * 2.5 + Math.sin(t * 7) * 2 : 0; g.save(); g.translate(x, y);
+  poly([[-130, b], [-130, -55 + b], [-70, -60 + b], [-55, -98 + b], [40, -98 + b], [70, -58 + b], [130, -48 + b], [134, b]], grad(-98, 0, '#7b7650', '#3d3b26'));
+  for (const k of [-45, 2]) R(k, -90 + b, 38, 30, '#1c2833'); R(128, -36 + b, 8, 10, '#ffe9a0');
+  for (const k of [-82, 86]) { C(k, 6, 31, '#111'); C(k, 6, 13, '#555'); for (let i = 0; i < 5; i++) { const q = (moving ? t * 12 : 0) + i * TAU / 5; L(k, 6, k + Math.cos(q) * 13, 6 + Math.sin(q) * 13, 3, '#222') } }
+  g.restore();
+}
+function land(t, speed = 0) {
+  R(0, 0, W, H, grad(0, H * .7, '#3d5f86', '#d9b98c'));
+  for (const [d, base, c, h] of [[.15, .66, '#51685c', 60], [.4, .73, '#32503a', 90], [1, .8, '#1d3522', 130]]) for (let i = -1; i < W / 70 + 2; i++) { const x = i * 70 - (t * speed * d) % 70, k = i + Math.floor(t * speed * d / 70), q = h * (.7 + Math.abs(Math.sin(k * 7.3)) * .5); poly([[x - 45, H * base], [x, H * base - q], [x + 45, H * base]], c); R(x - 45, H * base - 2, 92, H, c) }
+}
+const shake = a => g.translate((rnd() - .5) * a, (rnd() - .5) * a);
+const bars = () => { R(0, 0, W, H * .08, '#000'); R(0, H * .92, W, H * .08, '#000') };
+
+// --- сцены ---
+function heli(t, dt) {
+  rotor(t);
+  if (t < 9) {
+    const by = Math.sin(t * 5) * 4; R(0, 0, W, H, '#1d241e'); g.save(); g.beginPath(); g.rect(W * .28, H * .16, W * .44, H * .56); g.clip(); land(t, 160); g.restore();
+    for (let i = 0; i < 9; i++) { R(i * W / 8, 0, 8, H * .16, '#2c352c'); C(i * W / 8, H * .13, 4, '#596356') } R(W * .28, H * .14, W * .44, 14, '#48533f'); R(0, H * .78, W, H, '#2a2f29');
+    soldier(W * .17, H * .66 + by, 2.3, { col: '#24333f' }); soldier(W * .83, H * .66 + by, 2.3, { flip: true });
+    if (t < 5) { const x = W * .83 - 30, y = H * .66 - 150 + by; L(x, y, x - 30, y + 3, 6, '#7a4a22'); C(x - 32, y + 3, 4, '#ff7a20'); every('sm', t, .08, () => spawn(1, { x: x - 34, y, v: 25, g: -40, r: 3, grow: 12, life: 2, col: '#bbb' })); T('Бык: «Ну, за спокойный рейс…»') }
+    else { once('toss', t, 5, () => { M.cig = { x: W * .83 - 60, y: H * .66 - 150, vx: -330, vy: -210, a: 0 }; noise(.4, 900, .1, 'bandpass') });
+      const c = M.cig; c.vy += 420 * dt; c.vx -= 90 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.a += 11 * dt; g.save(); g.translate(c.x, c.y); g.rotate(c.a); R(-16, -3, 32, 6, '#7a4a22'); C(16, 0, 4, '#ff7a20'); g.restore(); every('sp', t, .05, () => spawn(1, { x: c.x, y: c.y, v: 40, g: 200, r: 2, life: .5, col: '#ffb040' })); T('…сигара улетает вниз') }
+  } else {
+    once('clr', t, 9, () => M.pt = []); const hit = t >= 12, q = Math.max(0, t - 12), hx = W * .52 + q * q * 25, hy = H * .38 + Math.sin(t * 2) * 8 + q * q * 22, a = q * q * .9;
+    g.save(); if (hit) shake(Math.max(3, 30 - q * 20)); land(t, 120);
+    once('launch', t, 10.2, () => noise(1.8, 300, .5, 'bandpass', 2500, .2));
+    if (t > 10.2 && !hit) { const k = (t - 10.2) / 1.8, x = W * .08 + (hx - 190 - W * .08) * k, y = H * .9 + (hy - H * .9) * k - Math.sin(k * Math.PI) * 60; L(x, y, x - 22, y + 14, 7, '#556'); every('tr', t, .02, () => spawn(2, { x: x - 24, y: y + 15, v: 20, g: -15, r: 6, grow: 18, life: 2.2, col: '#d5d5d5' })); fire(x - 26, y + 17, 1) }
+    once('hit', t, 12, () => { boom(); blast(hx - 200, hy - 8) });
+    chopper(hx, hy, a, 1, t, hit); if (hit) { every('fl', t, .03, () => fire(hx - Math.cos(a) * 200, hy - Math.sin(a) * 200, 4)); every('al', t, .4, () => tone(880, 660, .3, .08, 'square')) }
+    particles(dt); g.restore(); if (t < 12.2 && hit) R(0, 0, W, H, `rgba(255,230,180,${(12.2 - t) * 5})`); T(hit ? 'Хвост подбит! Теряем управление!' : t > 10.2 ? 'Пилот: «РПГ!»' : 'Заходим на точку.'); return;
+  }
+  particles(dt);
+}
+function crash(t, dt) {
+  if (t < 4) {
+    rotor(t * 1.6); every('al', t, .35, () => tone(900, 650, .28, .1, 'square'));
+    once('obj', t, 0, () => M.obj = [...Array(12)].map((_, i) => ({ x: W * rnd(), y: H * rnd() * .6, vx: 0, vy: 0, a: 0, k: i % 3 })));
+    const roll = Math.sin(t * 2.2) * (.25 + t * .22), gx = Math.sin(roll) * 1800 + Math.cos(t * 6) * 500, gy = Math.cos(roll) * 1200;
+    g.save(); g.translate(W / 2, H / 2); g.rotate(roll); g.translate(-W / 2, -H / 2); shake(10 + t * 8); R(-W, -H, W * 3, H * 3, '#222a23'); g.save(); g.beginPath(); g.rect(W * .2, H * .2, W * .6, H * .45); g.clip(); land(t * 4, 500); g.restore();
+    for (let i = 0; i <= 6; i++) R(W * .2 + i * W * .1 - 6, H * .18, 12, H * .5, '#313a30'); R(-W, H * .8, W * 3, H, '#171c18'); soldier(W * .8 + Math.sin(t * 6) * 40, H * .7, 2, { rot: roll * -1.5, gun: false });
+    for (const o of M.obj) { o.vx += gx * dt; o.vy += gy * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.a += o.vx * dt * .02;
+      if (o.x < 30 || o.x > W - 30) { o.x = Math.max(30, Math.min(W - 30, o.x)); if (Math.abs(o.vx) > 200) thud(); o.vx *= -.5 } if (o.y < 30 || o.y > H - 40) { o.y = Math.max(30, Math.min(H - 40, o.y)); o.vy *= -.5 }
+      g.save(); g.translate(o.x, o.y); g.rotate(o.a); if (o.k === 0) { R(-30, -20, 60, 40, '#56603a'); R(-30, -4, 60, 7, '#333') } else if (o.k === 1) { C(0, 0, 22, '#323a30'); R(-22, 0, 44, 6, '#222') } else { L(-45, 0, 45, 0, 9, '#111'); L(5, 0, 0, 24, 8, '#111') } g.restore() }
+    g.restore(); hand(W * .2 + Math.sin(t * 9) * 80, H * .86 + Math.cos(t * 7) * 60); hand(W * .8 + Math.cos(t * 8) * 80, H * .9 + Math.sin(t * 11) * 60); T('Держись!!!');
+  } else if (t < 6) { once('imp', t, 4, () => { boom(); thud(); tone(3200, 3000, 3.5, .05) }); R(0, 0, W, H, t < 4.15 ? '#fff' : '#000') }
+  else {
+    every('hb', t, .95, () => { tone(55, 35, .18, .5); setTimeout(() => tone(50, 32, .16, .35), 210) }); every('fs', t, .3, () => { fire(W * .76, H * .5, 2); if (rnd() < .4) noise(.08, 2500, .08, 'highpass') });
+    g.filter = `blur(${Math.max(2, 12 - (t - 6))}px)`; g.save(); g.translate(Math.sin(t * .9) * 14, Math.sin(t * 1.3) * 8); land(0); R(-20, H * .62, W + 40, H, '#2c3524'); chopper(W * .76, H * .56, .5, 1.1, 0, true); particles(dt);
+    if (t > 10.5) { const k = Math.min(1, (t - 10.5) / 2.3); soldier(W * (.1 + .4 * k), H * (.6 + .12 * k), 1 + k * 2.4, { walk: k < 1 ? t * 11 : 0, blood: true }); if (k < 1) every('st', t, .28, thud) }
+    g.restore(); g.filter = 'none'; const up = Math.min(1, Math.max(0, (t - 8) / 1.8)), tr = Math.sin(t * 23) * 4; hand(W * .28 + tr, H * (1.45 - up * .62), 1); hand(W * .72 - tr, H * (1.47 - up * .62), 1);
+    const open = Math.max(0, Math.min(1, (t - 6) / 2.6) - (t > 7 && t < 7.4 ? .3 : 0)); R(0, 0, W, H / 2 * (1 - open), '#000'); R(0, H - H / 2 * (1 - open), W, H / 2, '#000');
+    if (t > 12.4) T('Бык: «Фантом! Вставай! Они уводят капитана!»');
   }
 }
-function crash(t) {
-  if (t < 4) { g.save(); g.translate(W / 2, H / 2); g.rotate(Math.sin(t * 5) * t * .5); g.translate(Math.sin(t * 17) * 50 - W / 2, Math.cos(t * 13) * 50 - H / 2); R(-200, -200, W + 400, H + 400, '#232b26'); R(W * .2, H * .2, W * .6, H * .4, '#8fb0c8'); R(0, H * .75, W, H, '#151a17'); g.restore(); T('Держись!') }
-  else if (t < 6) { R(0, 0, W, H, '#000'); if (t < 4.3) R(0, 0, W, H, '#fff') }
-  else { // очнулись: руки в фокусе, фон размыт
-    g.filter = 'blur(9px)'; R(0, 0, W, H / 2, '#8a95a0'); R(0, H / 2, W, H, '#34402c'); C(W * .75, H * .4, 90, '#f80'); C(W * .2, H * .45, 70, '#333');
-    if (t > 11) { const k = Math.min(1, (t - 11) / 2); C(W / 2, H * .5 - k * 90, 30 + k * 40, '#c99a72'); R(W / 2 - 40 - k * 40, H * .53 - k * 30, 80 + k * 80, 250, '#1b2a3a'); C(W / 2 + 15, H * .48 - k * 90, 18, '#900') }
-    g.filter = 'none'; const up = Math.min(1, Math.max(0, (t - 8) / 2)); hand(W * .3, H * (1.4 - up * .6), 1); hand(W * .7, H * (1.4 - up * .6), 1);
-    const eye = Math.min(1, (t - 6) / 2.5); R(0, 0, W, H / 2 * (1 - eye), '#000'); R(0, H - H / 2 * (1 - eye), W, H / 2, '#000');
-    if (t > 12) T('Сова: «Фантом! Террористы уводят капитана!»');
-  }
+function drive(t, dt) {
+  const k = Math.min(1, t / 5.5), moving = k < 1, x = -200 + (W * .45 + 200) * (1 - (1 - k) * (1 - k));
+  every('en', t, .09, () => tone(moving ? 70 + rnd() * 8 : 48, 55, .1, .12, 'sawtooth')); once('br', t, 4.6, () => noise(.9, 1800, .12, 'bandpass', 500));
+  land(t); R(0, H * .8, W, H, '#4a3c29');
+  const hx = W * .72; R(hx, H * .8 - 150, 190, 150, '#5a3d24'); for (let y = 12; y < 150; y += 16) R(hx, H * .8 - y, 190, 3, '#39250f'); poly([[hx - 22, H * .8 - 148], [hx + 95, H * .8 - 225], [hx + 212, H * .8 - 148]], '#2e2018'); R(hx + 75, H * .8 - 80, 42, 80, '#20140a'); R(hx + 135, H * .8 - 105, 34, 30, '#ffcf6a');
+  every('ch', t, .2, () => spawn(1, { x: hx + 150, y: H * .8 - 215, v: 15, g: -25, r: 7, grow: 12, life: 3, col: '#aaa' }));
+  if (moving) every('du', t, .04, () => spawn(2, { x: x - 110, y: H * .8 + 20, v: 90, a0: -2.8, spread: .8, g: -10, drag: 1.2, r: 8, grow: 25, life: 1.2, col: '#8d7a5c' }));
+  particles(dt); humvee(x, H * .8, t, moving);
+  if (t > 6) { const q = Math.min(1, (t - 6) / 2); soldier(x + 40 + q * 140, H * .8 - 40, 1, { walk: q < 1 ? t * 9 : 0 }); soldier(x - 20 + q * 90, H * .8 - 30, 1, { walk: q < 1 ? t * 9 + 2 : 0 }) }
+  T(moving ? 'Леса Франции. Деньги в кейсе.' : 'Избушка лесника. Работаем спокойно.');
 }
-function forest() { R(0, 0, W, H, '#2c4a27'); for (let i = 0; i < 40; i++) { const x = (i * 197) % W, y = (i * 131) % H; if (Math.abs(y - H / 2) > 130) C(x, y, 34, '#1b3318') } }
+function escape(t, dt) {
+  once('snd', t, 0, () => { M.pt = []; const x = W * .45; M.rope = [...Array(12)].map((_, i) => ({ x: x, y: H * .3 + i * 26, px: x, py: H * .3 + i * 26 })) });
+  rotor(t); const hx = W * .45 + t * t * 9, hy = H * .24 - t * 14, r = M.rope;
+  g.save(); if (t > 1.2) shake(Math.max(0, 26 - (t - 1.2) * 9)); land(t * .3, 60); poly([[0, H * .62], [W * .3, H * .62], [W * .25, H], [0, H]], '#3a2f22');
+  r[0].x = hx - 20; r[0].y = hy + 45; for (let i = 1; i < r.length; i++) { const p = r[i], vx = (p.x - p.px) * .99, vy = (p.y - p.py) * .99; p.px = p.x; p.py = p.y; p.x += vx - 60 * dt * dt; p.y += vy + (i > 6 ? 1400 : 700) * dt * dt }
+  for (let n = 0; n < 8; n++) for (let i = 1; i < r.length; i++) { const a = r[i - 1], b = r[i], dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy) || 1, e = (d - 26) / d; b.x -= dx * e; b.y -= dy * e }
+  for (let i = 1; i < r.length; i++) { for (const o of [-13, 13]) L(r[i - 1].x + o, r[i - 1].y, r[i].x + o, r[i].y, 3, '#c8b88a'); L(r[i].x - 13, r[i].y, r[i].x + 13, r[i].y, 4, '#c8b88a') }
+  once('b1', t, 1.2, () => { boom(); blast(W * .14, H * .6) }); once('b2', t, 1.9, () => { boom(); blast(W * .25, H * .66) });
+  if (t < 1.2) { soldier(W * .2, H * .62 - 70, 1); soldier(W * .1, H * .62 - 70, 1) }
+  chopper(hx, hy, -.08, .9, t); soldier(r[9].x, r[9].y + 30, 1, { gun: false }); if (M.ally) soldier(r[11].x, r[11].y + 55, 1, { gun: false, col: '#3a4a2e' });
+  particles(dt); g.restore(); T(t < 1.2 ? 'Прыгай!' : 'Уходим! Набираем высоту!');
+}
 function play(dt) {
   M.t += dt; const t = M.t, ph = M.ph; g.clearRect(0, 0, W, H);
-  if (ph === 0) { heli(t); if (t > 16) next(1) }
-  else if (ph === 1) { crash(t); if (t > 15) next(2) }
-  else if (ph === 2) { forest(); const x = Math.min(W / 2, t * W / 7); R(x - 60, H / 2 - 32, 120, 64, '#6b6a45'); R(x + 5, H / 2 - 26, 30, 52, '#223'); R(W * .75, H / 2 - 110, 130, 100, '#5a3d24'); T('Леса Франции. Хамви везёт нас к избушке лесника.'); if (t > 8) next(3) }
-  else if (ph === 6) { // прыжок и взрыв
-    R(0, 0, W, H, '#8fb0c8'); R(0, H * .75, W * .3, H, '#3a2f22'); const x = W * .45 + t * 40, y = H * .45 - t * 25;
-    R(x - 40, y - 190, 160, 45, '#48573f'); L(x, y - 150, x, y + 90, 4, '#c8b88a'); for (let i = 0; i < 7; i++) L(x, y - 110 + i * 30, x + 30, y - 110 + i * 30, 3, '#c8b88a'); man(x + 8, y, -1.57, '#1b2a3a'); if (M.ally) man(x + 8, y + 70, -1.57, '#24435c');
-    if (t > 1) C(W * .15, H * .75, Math.min(W * .35, (t - 1) * 260), '#f80c'); if (t > 6) end(1, M.ally ? 'Мы улетели вдвоём.' : 'Улетел только Фантом.');
-  } else { R(0, 0, W, H, '#000'); T(M.win ? 'МИССИЯ 2 ВЫПОЛНЕНА' : 'МИССИЯ ПРОВАЛЕНА', H / 2 - 40, 32); T(M.why, H / 2 + 10); T(M.win ? 'Esc — в меню' : 'Esc — в меню', H / 2 + 60, 16); }
-  if (M && M.ph < 3) T('Enter — пропустить', 30, 13);
+  if (ph === 0) { heli(t, dt); if (t > 16) next(1) }
+  else if (ph === 1) { crash(t, dt); if (t > 15) next(2) }
+  else if (ph === 2) { drive(t, dt); if (t > 9) next(3) }
+  else if (ph === 6) { escape(t, dt); if (t > 7) end(1, M.ally ? 'Мы улетели вдвоём.' : 'Улетел только Фантом.') }
+  else { R(0, 0, W, H, '#000'); T(M.win ? 'МИССИЯ 2 ВЫПОЛНЕНА' : 'МИССИЯ ПРОВАЛЕНА', H / 2 - 40, 32); T(M.why, H / 2 + 10); T('Esc — в меню', H / 2 + 60, 16) }
+  if (M && M.ph < 8) bars(); if (M && M.ph < 3) T('Enter — пропустить', 30, 13);
 }
-const overlay = (ph, extra) => { screen(); M = Object.assign({ ph, t: 0 }, extra); for (const k in K) K[k] = 0; click = 0; let last = performance.now(); const loop = n => { if (!M) return; play(Math.min(.05, (n - last) / 1000)); last = n; requestAnimationFrame(loop) }; requestAnimationFrame(loop) };
+const overlay = (ph, extra) => { screen(); M = Object.assign({ ph, t: 0, done: {}, pt: [] }, extra); for (const k in K) K[k] = 0; click = 0; let last = performance.now(); const loop = n => { if (!M) return; play(Math.min(.05, (n - last) / 1000)); last = n; requestAnimationFrame(loop) }; requestAnimationFrame(loop) };
 Story.startM2 = () => overlay(0);
 
 // --- игровая часть на движке миссии 1 ---
