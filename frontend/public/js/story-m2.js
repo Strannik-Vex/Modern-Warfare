@@ -17,8 +17,8 @@ on('keydown', e => { K[e.code] = 1; if (e.code === 'Escape') quit(); if (e.code 
 on('keyup', e => K[e.code] = 0);
 on('mousemove', e => { mx = e.clientX; my = e.clientY }); on('mousedown', () => click = 1); on('mouseup', () => click = 0);
 function quit() { M = null; cv.remove() }
-function next(p) { M.ph = p; M.t = 0; M.done = {}; M.pt = []; if (p === 3) { quit(); Story.begin(1, 0, {}) } }
-function end(win, why) { M.ph = 8; M.t = 0; M.win = win; M.why = why }
+function next(p) { M.ph = p; M.t = 0; M.done = {}; M.pt = []; M.bg = null; if (p === 3) { quit(); Story.begin(1, 0, {}) } }
+function end(win, why) { M.ph = 8; M.t = 0; M.win = win; M.why = why; if (win && window.Gun) Gun.pay(1000) }
 
 // --- звуки (синтез) ---
 const ctx = () => { au = au || new AudioContext(); au.resume(); return au };
@@ -118,9 +118,11 @@ function crash(t, dt) {
   } else if (t < 6) { once('imp', t, 4, () => { boom(); thud(); tone(3200, 3000, 3.5, .05) }); R(0, 0, W, H, t < 4.15 ? '#fff' : '#000') }
   else {
     every('hb', t, .95, () => { tone(55, 35, .18, .5); setTimeout(() => tone(50, 32, .16, .35), 210) }); every('fs', t, .3, () => { fire(W * .76, H * .5, 2); if (rnd() < .4) noise(.08, 2500, .08, 'highpass') });
-    g.filter = `blur(${Math.max(2, 12 - (t - 6))}px)`; g.save(); g.translate(Math.sin(t * .9) * 14, Math.sin(t * 1.3) * 8); land(0); R(-20, H * .62, W + 40, H, '#2c3524'); chopper(W * .76, H * .56, .5, 1.1, 0, true); particles(dt);
+    if (!M.bg) { const main = g, raw = document.createElement('canvas'); raw.width = W / 4; raw.height = H / 4; g = raw.getContext('2d'); g.scale(.25, .25); land(0); R(-20, H * .62, W + 40, H, '#2c3524'); chopper(W * .76, H * .56, .5, 1.1, 0, true);
+      M.bg = document.createElement('canvas'); M.bg.width = raw.width; M.bg.height = raw.height; g = M.bg.getContext('2d'); g.filter = 'blur(2px)'; g.drawImage(raw, 0, 0); g = main }
+    g.save(); g.translate(Math.sin(t * .9) * 14, Math.sin(t * 1.3) * 8); g.drawImage(M.bg, -20, -20, W + 40, H + 40); particles(dt);
     if (t > 10.5) { const k = Math.min(1, (t - 10.5) / 2.3); soldier(W * (.1 + .4 * k), H * (.6 + .12 * k), 1 + k * 2.4, { walk: k < 1 ? t * 11 : 0, blood: true }); if (k < 1) every('st', t, .28, thud) }
-    g.restore(); g.filter = 'none'; const up = Math.min(1, Math.max(0, (t - 8) / 1.8)), tr = Math.sin(t * 23) * 4; hand(W * .28 + tr, H * (1.45 - up * .62), 1); hand(W * .72 - tr, H * (1.47 - up * .62), 1);
+    g.restore(); const up = Math.min(1, Math.max(0, (t - 8) / 1.8)), tr = Math.sin(t * 23) * 4; hand(W * .28 + tr, H * (1.45 - up * .62), 1); hand(W * .72 - tr, H * (1.47 - up * .62), 1);
     const open = Math.max(0, Math.min(1, (t - 6) / 2.6) - (t > 7 && t < 7.4 ? .3 : 0)); R(0, 0, W, H / 2 * (1 - open), '#000'); R(0, H - H / 2 * (1 - open), W, H / 2, '#000');
     if (t > 12.4) T('Бык: «Фантом! Вставай! Они уводят капитана!»');
   }
@@ -166,7 +168,7 @@ const TS = 32, BLUE = '#1b2a3a';
 const cy = x => 20 + 9 * Math.sin((x - 22) / 24), END = 212;
 function map(base) {
   const m = base(), w = 222, h = 40, t = new Uint8Array(w * h).fill(9);
-  Object.assign(m, { w, h, t, px: w * TS, py: h * TS, props: [], sunbeams: [] });
+  Object.assign(m, { noWin: 1, w, h, t, px: w * TS, py: h * TS, props: [], sunbeams: [] });
   for (let x = 1; x < w - 1; x++) for (let y = 1; y < h - 1; y++) {
     const d = y - cy(x), half = x > 205 ? 6 : 8 + 2 * Math.sin(x / 9);
     if (Math.abs(d) < half) t[y * w + x] = x > END + 2 ? 5 : Math.abs(d) < 2 ? 4 : 7;

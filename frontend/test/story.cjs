@@ -4,7 +4,8 @@ const root=path.join(__dirname,'../public');
 for(const f of ['story-core','story-cut','story-m1'])new vm.Script(fs.readFileSync(path.join(root,'js',f+'.js'),'utf8'),{filename:f});
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 assert.ok(/story-core\.js/.test(html)&&/story-cut\.js/.test(html)&&/story-m1\.js/.test(html),'story scripts wired');
-assert.ok(/Story\.start\(\)/.test(html),'menu button');assert.ok(!/campaign(-core)?\.js/.test(html),'old campaign removed');
+assert(fs.readFileSync(require('path').join(__dirname,'../public/js/menu.js'),'utf8').includes('Story.start()'),'menu button');
+assert.ok(!/campaign(-core)?\.js/.test(html),'old campaign removed');
 let pw;try{pw=require('playwright')}catch(e){try{pw=require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright')}catch(e2){}}
 if(!pw){console.log('STORY PASS (static only: playwright not installed)');process.exit(0)}
 const srv=http.createServer((q,r)=>{let f=path.join(root,q.url.split('?')[0]);if(q.url==='/')f=root+'/index.html';fs.readFile(f,(e,d)=>{if(e){r.statusCode=404;return r.end('')}r.setHeader('Content-Type',f.endsWith('.js')?'text/javascript':'text/html');r.end(d)})}).listen(0);
