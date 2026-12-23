@@ -584,7 +584,7 @@ function render() {
   const viewers = S.ents.filter(e => (e.team === 'op' || e.team === 'cap') && !e.dead);
   for (const e of S.ents) {
     if (e.dead || e.hidden || (S.carrying && e === pl)) continue; let a = 1;
-    if (e.team === 'tr' || e.team === 'civ') { let seen = false, lit = false; for (const v of viewers) { if (dist(v, e) < 700 && los(v.x, v.y, e.x, e.y, 720)) { seen = true; break } } if (!seen && !S.showAll) continue; if (S.minimap && e.team === 'tr' && !seen) continue; a = indoor(e.x, e.y) ? (hyp(e.x - pl.x, e.y - pl.y) < 300 ? .95 : .8) : 1 }
+    if (e.team === 'tr' || e.team === 'civ') { let seen = false, lit = false; for (const v of viewers) { if (dist(v, e) < 700 && los(v.x, v.y, e.x, e.y, 720)) { seen = true; break } } if (seen) e.seenTill = S.time + 1.5; const hold = (e.seenTill || 0) - S.time; if (!seen && !S.showAll && !(hold > 0)) continue; if (S.minimap && e.team === 'tr' && !seen) continue; a = indoor(e.x, e.y) ? (hyp(e.x - pl.x, e.y - pl.y) < 300 ? .95 : .8) : 1; if (!seen && !S.showAll) a *= Math.min(1, hold / .6) }
     if (e.team === 'cap' && S.carrying) { continue }
     c.globalAlpha = a; if (e.team === 'cap' && e.down) drawCapBody(c, e, false); else drawMan(c, e); c.globalAlpha = 1;
     if (e.sayT > 0 && e.say && e.team !== 'op' && e.team !== 'cap') { c.font = '12px Consolas'; c.textAlign = 'center'; const tw = c.measureText(e.say).width; c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(e.x - tw / 2 - 4, e.y - 34, tw + 8, 16); c.fillStyle = '#ffd9a0'; c.fillText(e.say, e.x, e.y - 22) }

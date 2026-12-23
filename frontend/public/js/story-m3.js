@@ -40,14 +40,14 @@ function open_(shots, done) {
   if (!cv) { cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;z-index:40;width:100%;height:100%'; g = cv.getContext('2d') }
   document.body.appendChild(cv); W = cv.width = innerWidth; H = cv.height = innerHeight; Story.active = 0;
   M = { shots, i: 0, t: 0, done }; let last = performance.now(); const me = M;
-  const loop = n => { if (M !== me) return; const dt = Math.min(.1, (n - last) / 1000); last = n; M.t += dt; const [d, draw, text] = M.shots[M.i];
+  const loop = n => { if (M !== me) return; if (M.said !== M.i) { M.said = M.i; window.Voice?.amb((M.shots === INTRO ? ['rain', 'rain', null, null, null, null, 'rotor', 'wind', 'wind'] : ['wind', null, null, null, 'fire', 'rotor'])[M.i] || null); window.Voice?.say(M.shots[M.i][2]) } const dt = Math.min(.1, (n - last) / 1000); last = n; M.t += dt; const [d, draw, text] = M.shots[M.i];
     A().use(g); g.save(); const z = 1 + M.t / d * .08; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2); draw(M.t); g.restore();
     R(0, 0, W, H * .09, '#000'); R(0, H * .87, W, H, '#000'); g.fillStyle = '#eee'; g.textAlign = 'center'; g.font = `${Math.max(12, W / 55)}px monospace`; g.fillText(text.slice(0, M.t * 30 | 0), W / 2, H * .93, W - 20); g.font = '12px monospace'; g.fillText('Enter — пропустить катсцену', W / 2, H * .05);
     const f = Math.max(1 - M.t * 2, (M.t - d + .5) * 2); if (f > 0) R(0, 0, W, H, `rgba(0,0,0,${Math.min(1, f)})`);
     if (M.t >= d) { M.t = 0; if (++M.i >= M.shots.length) return close() } requestAnimationFrame(loop) };
   requestAnimationFrame(loop);
 }
-function close() { const done = M.done; M = null; cv.remove(); done() }
+function close() { window.Voice?.stop(); const done = M.done; M = null; cv.remove(); done() }
 addEventListener('keydown', e => { if (!M) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.code === 'Enter') close() }, true);
 Story.startM3 = () => open_(INTRO, () => Story.begin(2, 0, {}));
 

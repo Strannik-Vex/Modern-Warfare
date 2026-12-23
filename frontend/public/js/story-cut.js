@@ -55,7 +55,7 @@ function person(x, y, col, dir, ph, o) {
 }
 function txt(s, x, y, c, size, al) { p.font = (size || 8) + 'px "Courier New",monospace'; p.textAlign = al || 'left'; p.fillStyle = c || '#fff'; p.fillText(s, x | 0, y | 0) }
 function bars() { R(0, 0, PW, 16, '#000'); R(0, PH - 16, PW, 16, '#000') }
-function caption(t, s, e, al) { if (t < s || t > e) return; const a = clamp(Math.min(t - s, e - t) * 4, 0, 1); p.globalAlpha = a; txt(al, 14, PH - 22, '#e8dfb8', 9); p.globalAlpha = 1 }
+function caption(t, s, e, al) { if (t < s || t > e) return; if (String(al).includes('«')) window.Voice?.say(al); const a = clamp(Math.min(t - s, e - t) * 4, 0, 1); p.globalAlpha = a; txt(al, 14, PH - 22, '#e8dfb8', 9); p.globalAlpha = 1 }
 function noiseFx(a, lines) { p.globalAlpha = a; for (let i = 0; i < (lines || 120); i++) { const g = (rs() * 255) | 0; R(rs() * PW, rs() * PH, 2 + rs() * 24, 1, `rgb(${g},${g},${g})`) } p.globalAlpha = 1 }
 function scan(a) { p.globalAlpha = a; for (let y = 0; y < PH; y += 2) R(0, y, PW, 1, '#000'); p.globalAlpha = 1 }
 function vign(a) { const g = p.createRadialGradient(PW / 2, PH / 2, PH * .3, PW / 2, PH / 2, PW * .65); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${a})`); p.fillStyle = g; p.fillRect(0, 0, PW, PH) }
