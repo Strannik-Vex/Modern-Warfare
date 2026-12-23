@@ -8,7 +8,7 @@ const V = window.Voice = {
   say(text) {
     if (!text || text === last) return; last = text;
     const i = lines.findIndex(l => l.key === text); if (i < 0) return;
-    cur?.pause(); const a = cur = new Audio(`/audio/voice/${i}.mp3`);
+    cur?.pause(); const a = cur = new Audio(`/audio/voice/${i}.wav`);
     a.onerror = () => { // файла нет: только естественные голоса, робота не включаем
       const v = window.speechSynthesis?.getVoices().find(v => /^ru/i.test(v.lang) && /natural|online|google/i.test(v.name)); if (!v) return;
       const u = new SpeechSynthesisUtterance(lines[i].text); u.voice = v; u.lang = v.lang; speechSynthesis.cancel(); speechSynthesis.speak(u) };
