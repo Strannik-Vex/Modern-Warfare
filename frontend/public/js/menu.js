@@ -50,11 +50,12 @@ function home() {
 }
 function story() {
   const box = page('story'), sv = store('mwfSave'); box.innerHTML = `<h1>СЮЖЕТ</h1><p>Бюджет отряда: ${G.money} €</p>`;
-  const go = (m, cp) => { hide(); G.gl = 3; if (m === 0) cp ? Story.begin(0, cp, {}) : Story.start(); else cp ? Story.begin(1, cp, {}) : Story.startM2() };
+  const go = (m, cp) => { hide(); G.gl = 3; if (m === 2) cp ? Story.begin(2, cp, {}) : Story.startM3(); else if (m === 0) cp ? Story.begin(0, cp, {}) : Story.start(); else cp ? Story.begin(1, cp, {}) : Story.startM2() };
   box.append(
     btn('ПРОДОЛЖИТЬ', () => go(sv.m, sv.cp), !sv),
     btn('НОВАЯ ИГРА', () => { store('mwfSave', { m: 0, cp: 0 }); go(0, 0) }),
     btn('МИССИЯ 2: ОБМЕН', () => go(1, 0)),
+    btn('МИССИЯ 3: КУКЛОВОД', () => go(2, 0)),
     btn('РЕДАКТИРОВАТЬ ОРУЖИЕ', shop),
     btn('НАСТРОЙКИ', settings),
     btn('← НАЗАД', home));
@@ -76,6 +77,6 @@ setInterval(() => { if (window.Story && Story.active) { if (view) hide(); const 
 const orig = menu;
 window.menu = function () { const fromStory = Story.wasStory; orig.apply(this, arguments); Story.wasStory = 0; fromStory ? story() : home() };
 const stop = Story.stop; Story.stop = () => { Story.wasStory = 1; stop() };
-for (const n of ['start', 'startM2', 'startNoCut', 'begin']) { const f = Story[n]; Story[n] = (...a) => { hide(); G.gl = 3; return f(...a) } }
+for (const n of ['start', 'startM2', 'startM3', 'startNoCut', 'begin']) { const f = Story[n]; Story[n] = (...a) => { hide(); G.gl = 3; return f(...a) } }
 if (typeof st !== 'undefined' && st === 'menu' && pan === 'menu') home();
 })();

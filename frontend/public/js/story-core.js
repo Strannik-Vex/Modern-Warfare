@@ -167,7 +167,7 @@ function drawProp(c, p) {
 }
 function renderStatic(m) {
   const cv1 = document.createElement('canvas'); cv1.width = m.px; cv1.height = m.py; const c = cv1.getContext('2d');
-  const colors = { 0: ['#6f7a86', '#68727e'], 4: ['#4d5155', '#4a4e52'], 6: ['#34373a', '#33363a'], 7: ['#4f7a3a', '#4a7236'], 8: ['#c9c35a', '#c9c35a'], 1: ['#252a31', '#252a31'], 5: ['#7fb2c8', '#7fb2c8'], 3: ['#8b6a3a', '#8b6a3a'], 2: ['#444', '#444'], 9: ['#132510', '#16290f'] };
+  const colors = { 0: ['#6f7a86', '#68727e'], 4: ['#4d5155', '#4a4e52'], 6: ['#34373a', '#33363a'], 7: ['#4f7a3a', '#4a7236'], 8: ['#c9c35a', '#c9c35a'], 1: ['#252a31', '#252a31'], 5: ['#7fb2c8', '#7fb2c8'], 3: ['#8b6a3a', '#8b6a3a'], 2: ['#444', '#444'], 9: ['#132510', '#16290f'], 10: ['#dbe3ec', '#d2dbe6'] };
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
     const v = m.t[y * m.w + x], col = colors[v] || colors[0];
     c.fillStyle = col[(x + y) & 1]; c.fillRect(x * TS, y * TS, TS, TS);
@@ -178,7 +178,7 @@ function renderStatic(m) {
     if (v === 8) { c.fillStyle = '#c9c35a'; c.fillRect(x * TS + 6, y * TS + 12, TS - 12, 6) }
   }
   // разметка рулёжных дорожек
-  c.fillStyle = '#d8c23a'; for (let i = 6; i < 94; i += 2) c.fillRect(i * TS, 22 * TS + 10, TS - 6, 5);
+  c.fillStyle = '#d8c23a'; for (let i = 6; !mk.noWin && i < 94; i += 2) c.fillRect(i * TS, 22 * TS + 10, TS - 6, 5);
   for (let i = 5; i < 95; i += 2) c.fillRect(i * TS, 5 * TS + 14, TS - 10, 4);
   for (let y = 1; y < 22; y++) { c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(2 * TS, y * TS, 3, TS) }
   // пятна и мусор в зале
@@ -186,7 +186,7 @@ function renderStatic(m) {
   for (const p of m.props) drawProp(c, p);
   // лучи солнца из окон (косые)
   c.save(); c.fillStyle = 'rgba(255,238,190,.22)';
-  for (let x = 10; x < 91; x += 5) { c.beginPath(); c.moveTo(x * TS, 25 * TS); c.lineTo((x + 2.4) * TS, 25 * TS); c.lineTo((x + 11) * TS, 40 * TS); c.lineTo((x + 8.6) * TS, 40 * TS); c.fill() }
+  for (let x = 10; !mk.noWin && x < 91; x += 5) { c.beginPath(); c.moveTo(x * TS, 25 * TS); c.lineTo((x + 2.4) * TS, 25 * TS); c.lineTo((x + 11) * TS, 40 * TS); c.lineTo((x + 8.6) * TS, 40 * TS); c.fill() }
   c.restore();
   m.sunbeams = []; for (let x = 10; x < 91; x += 5) m.sunbeams.push([[x * TS, 25 * TS], [(x + 2.4) * TS, 25 * TS], [(x + 11) * TS, 40 * TS], [(x + 8.6) * TS, 40 * TS]]);
   // серая версия

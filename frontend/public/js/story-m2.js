@@ -159,6 +159,7 @@ function play(dt) {
   else { R(0, 0, W, H, '#000'); T(M.win ? 'МИССИЯ 2 ВЫПОЛНЕНА' : 'МИССИЯ ПРОВАЛЕНА', H / 2 - 40, 32); T(M.why, H / 2 + 10); T('Esc — в меню', H / 2 + 60, 16) }
   if (M && M.ph < 8) bars(); if (M && M.ph < 3) T('Enter — пропустить', 30, 13);
 }
+Story.art = { use: c => { g = c; W = c.canvas.width; H = c.canvas.height }, soldier, chopper, humvee, land };
 const overlay = (ph, extra) => { screen(); M = Object.assign({ ph, t: 0, done: {}, pt: [] }, extra); for (const k in K) K[k] = 0; click = 0; let last = performance.now(); const loop = n => { if (!M) return; play(Math.min(.05, (n - last) / 1000)); last = n; requestAnimationFrame(loop) }; requestAnimationFrame(loop) };
 Story.startM2 = () => overlay(0);
 
