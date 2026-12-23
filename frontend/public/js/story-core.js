@@ -207,6 +207,7 @@ Story.bark = bark;
 function sub(who, txt, col) { if (!S) return; S.subs.push({ who, txt, col: col || '#cfe', t: 4.5 }); if (S.subs.length > 4) S.subs.shift() }
 Story.sub = sub;
 function hurt(e, d, src, kind) {
+  if (e === S.player && src && !e.dead) window.Hud?.hit(src);
   if (e.dead || e.immortal) return; if (e.team === 'op' && e.armor) d *= .72; e.hp -= d; e.hit = .15; sfx('hit', e.x, e.y);
   S.blood.push({ x: e.x + rr(-5, 5), y: e.y + rr(-5, 5), r: rr(2, 5), t: 30 }); if (S.blood.length > 160) S.blood.shift();
   if (e === S.player) { S.hurtFx = .35; S.sinceHurt = 0 }

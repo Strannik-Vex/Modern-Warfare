@@ -15,7 +15,7 @@ window.Sniper = (from, victim, covered, dmg) => {
     update(dt) { // true, пока выстрел ещё идёт
       t += dt; if (!sounded && t >= SOUND) { sounded = 1; crack() }
       if (!done && t >= HIT) { done = 1; const S = Story.get(), stop = covered(victim);
-        if (!stop && !victim.dead && Math.hypot(victim.x - aim.x, victim.y - aim.y) < 22) { victim.hp -= dmg; victim.bleed = 1; S.shake = 10; S.blood.push({ x: victim.x, y: victim.y, r: 7, t: 60 }); if (victim.hp <= 0) Story.api.kill(victim, from, 'shot') }
+        if (!stop && !victim.dead && Math.hypot(victim.x - aim.x, victim.y - aim.y) < 22) { if (victim === S.player) window.Hud?.hit(from); victim.hp -= dmg; victim.bleed = 1; S.shake = 10; S.blood.push({ x: victim.x, y: victim.y, r: 7, t: 60 }); if (victim.hp <= 0) Story.api.kill(victim, from, 'shot') }
         else S.sparks.push({ x: aim.x, y: aim.y, t: .4 }) }
       return t < 1.3;
     },
