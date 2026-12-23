@@ -285,7 +285,7 @@ const cut = Story.cutscene = {
   active: 0, t: 0, i: 0, fired: new Set(), done: null, skipT: 0, last: 0,
   play(done, which) {
     this.sc = which === 'outro' ? OUTRO : SC; audio(); this.active = 1; this.t = 0; this.i = 0; this.fired.clear(); this.done = done; seed = 7; dust.length = 0; this.skipT = 0; this.ended = 0; st = 'story'; pn.style.display = 'none'; Story.ui(1); music.stop();
-    if (!this.hookKey) { this.hookKey = 1; addEventListener('keydown', e => { if (cut.active && (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter')) cut.skip() }); cv.addEventListener('mousedown', () => { if (cut.active) cut.skipT = cut.skipT + .0 }) }
+    if (!this.hookKey) { this.hookKey = 1; addEventListener('keydown', e => { if (cut.active && (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter')) cut.skip() }); addEventListener('mousedown', () => { if (!cut.active) return; let acc = 0; for (const q of cut.sc || SC) { acc += q.d; if (acc > cut.t + .05) break } cut.t = acc }) }
   },
   skip() { if (!this.active || this.ended) return; this.ended = 1; this.fin = 1; this.tf = 0 },
   event(k) {
@@ -322,7 +322,7 @@ const cut = Story.cutscene = {
     if (this.fin) { p.fillStyle = `rgba(0,0,0,${clamp(this.tf / .8, 0, 1)})`; p.fillRect(0, 0, PW, PH) }
     // вывод на экран
     const w = cvW(), h = cvH(), k = Math.min(w / PW, h / PH); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.imageSmoothingEnabled = false; g.drawImage(px, (w - PW * k) / 2, (h - PH * k) / 2, PW * k, PH * k);
-    g.font = '13px Consolas'; g.fillStyle = 'rgba(255,255,255,.45)'; g.textAlign = 'right'; g.fillText('Пробел / Esc — пропустить', w - 18, h - 14); g.textAlign = 'left';
+    g.font = '13px Consolas'; g.fillStyle = 'rgba(255,255,255,.45)'; g.textAlign = 'right'; g.fillText('Клик — дальше · Пробел / Esc — пропустить всё', w - 18, h - 14); g.textAlign = 'left';
   }
 };
 const cvW = () => (typeof W !== 'undefined' ? W : innerWidth), cvH = () => (typeof H !== 'undefined' ? H : innerHeight);

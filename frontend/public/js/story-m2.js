@@ -15,7 +15,8 @@ let M = null; const K = {}; let mx = 0, my = 0, click = 0;
 const on = (ev, f) => addEventListener(ev, e => { if (M) { f(e); e.stopImmediatePropagation(); e.preventDefault() } }, true);
 on('keydown', e => { K[e.code] = 1; if (e.code === 'Escape') quit(); if (e.code === 'Enter' && M.ph < 3) next(3) });
 on('keyup', e => K[e.code] = 0);
-on('mousemove', e => { mx = e.clientX; my = e.clientY }); on('mousedown', () => click = 1); on('mouseup', () => click = 0);
+on('mousemove', e => { mx = e.clientX; my = e.clientY }); on('mousedown', () => { // клик: следующий слайд
+  const next_ = ({ 0: [5, 9, 12, 16.1], 1: [4, 6, 11, 15.1], 2: [6, 9.1], 6: [7.1] }[M.ph] || []).find(x => x > M.t + .05); if (next_) M.t = next_ }); on('mouseup', () => click = 0);
 function quit() { M = null; cv.remove() }
 function next(p) { M.ph = p; M.t = 0; M.done = {}; M.pt = []; M.bg = null; if (p === 3) { quit(); Story.begin(1, 0, {}) } }
 function end(win, why) { M.ph = 8; M.t = 0; M.win = win; M.why = why; if (win && window.Gun) Gun.pay(1000) }
@@ -48,11 +49,11 @@ const blast = (x, y) => { spawn(50, { x, y, v: 420, g: 500, r: 4, life: 1.6, col
 const grad = (y0, y1, a, b) => { const q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, a); q.addColorStop(1, b); return q };
 const poly = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill() };
 function soldier(x, y, s, o = {}) {
-  g.save(); g.translate(x, y); g.rotate(o.rot || 0); g.scale(s * (o.flip ? -1 : 1), s); const w = o.walk || 0, u = '#141c52', K_ = '#07080d';
+  g.save(); g.translate(x, y); g.rotate(o.rot || 0); g.scale(s * (o.flip ? -1 : 1), s); const w = o.walk || 0, u = o.col === 1 ? '#3d4034' : '#141c52', K_ = '#07080d';
   for (const k of [-1, 1]) { const q = Math.sin(w) * 14 * k; L(k * 8, 0, k * 10 + q, 34, 14, u); L(k * 10 + q, 34, k * 11 + q * 1.4, 60, 12, u); R(k * 11 + q * 1.4 - 9, 56, 21, 14, K_) }
   poly([[-25, -54], [25, -54], [17, 4], [-17, 4]], u); for (let i = -1; i < 2; i++) R(i * 11 - 5, -28, 10, 17, K_); R(-17, -5, 34, 8, K_); R(-18, -70, 3, 24, K_); C(0, -44, 2, '#d22');
   C(0, -68, 13, '#e8c39a'); poly([[-12, -68], [12, -68], [9, -56], [0, -53], [-9, -56]], '#3a2a10'); R(-7, -73, 4, 3, '#4ad'); R(3, -73, 4, 3, '#4ad'); C(0, -77, 14, '#0f1546'); R(-15, -78, 30, 5, '#0f1546');
-  g.save(); if (o.flip) g.scale(-1, 1); g.fillStyle = '#fff'; g.font = 'bold 11px monospace'; g.textAlign = 'center'; g.fillText('GIGN', 0, -34); g.restore();
+  g.save(); if (o.flip) g.scale(-1, 1); g.fillStyle = '#fff'; g.font = 'bold 11px monospace'; g.textAlign = 'center'; if (o.col !== 1) g.fillText('GIGN', 0, -34); g.restore();
   L(-22, -48, -24, -18, 12, u); L(-24, -18, o.gun === false ? -24 : 4, o.gun === false ? 0 : -16, 10, u); C(o.gun === false ? -24 : 6, o.gun === false ? 2 : -16, 6, K_);
   L(22, -48, 28, -26, 12, u); C(28, -24, 6, K_); if (o.gun !== false) { L(-4, -16, 48, -30, 6, '#111'); L(14, -20, 12, -4, 6, '#111') }
   if (o.blood) for (let i = 0; i < 7; i++) C(Math.sin(i * 9) * 14, -40 + i * 7, 2 + i % 3, '#8b0b0b');
@@ -202,7 +203,7 @@ function setup(S, api, section) {
   S.cap = add('op', 'Скала', x0 - 1.5, cy(x0) - 1, { role: 'cmd', slot: 0 });
   const ally = add('op', 'Бык', x0 - 1.5, cy(x0) + 1.5, { role: 'breach', slot: 1 });
   const foe = (x, y, o) => add('tr', 'Террорист', x, y, Object.assign({ kind: 'rifle', w: 'ak', col: '#1c1c1f', armor: 0, hp: 70, mhp: 80, ammo: 90, a: Math.PI }, o));
-  let deal = null, t = 0, run = 0, shot = 3, med = S.med;
+  let sn = null, deal = null, t = 0, run = 0, shot = 3, med = S.med;
   const startRun = () => {
     run = 1; t = 110; music(1); S.checkpoint = 1;
     for (let i = 0; i < 12; i++) { const x = 40 + i * 14; foe(x, cy(x) + (i * 5 % 7) - 3) }
@@ -224,6 +225,8 @@ function setup(S, api, section) {
       else { c.translate(x, y); c.rotate(Math.atan2(Y - y, X - x)); c.beginPath(); c.moveTo(22, 0); c.lineTo(-10, -14); c.lineTo(-10, 14); c.fill(); c.rotate(-Math.atan2(Y - y, X - x)); c.translate(-x, -y) }
       c.font = 'bold 15px monospace'; c.textAlign = 'center'; c.fillText('ЭВАКУАЦИЯ', x, y - 30); c.restore();
     }
+    if (sn) sn.draw(c, x => (x - S.cam.x) * S.z + w / 2, y => (y - S.cam.y) * S.z + h / 2, S.z);
+    Sniper.bleedFx(c, w, h);
     if (!bag || bag.dead) return; const x = (bag.x - S.cam.x) * S.z + w / 2, y = (bag.y - S.cam.y) * S.z + h / 2; c.fillStyle = '#b59a6a'; c.beginPath(); c.arc(x, y, 8 * S.z, 0, 7); c.fill() };
   S.script = dt => {
     if (deal) {
@@ -239,13 +242,11 @@ function setup(S, api, section) {
     const p = S.player; if (p.dead) return;
     t -= dt; shot -= dt;
     S.obj = `К обрыву по ущелью: ${Math.max(0, (END * TS - p.x) / 20 | 0)} м · взрыв через ${Math.ceil(t)} с · у обрыва Shift + Пробел`;
-    if (S.med < med) p.bleeding = 0; med = S.med;
-    if (p.bleeding) p.hp -= 2 * dt;
+    if (S.med < med) p.bleed = 0; med = S.med;
+    if (sn && !sn.update(dt)) sn = null;
     if (shot <= 0) { shot = 4;
       const v = !ally.dead && Math.random() < .3 ? ally : p;
-      let cover = 0; for (let d = 16; d < 110; d += 8) if (Story.api.blocked(v.x - d, v.y - d * .4, 2)) cover = 1;
-      S.tracers.length < 40 && S.tracers.push({ x1: v.x - 600, y1: v.y - 240, x2: cover ? v.x - 60 : v.x, y2: cover ? v.y - 24 : v.y, t: .2 });
-      if (!cover) { v.hp -= 55; if (v === p) p.bleeding = 1; S.blood.push({ x: v.x, y: v.y, r: 6, t: 40 }) }
+      sn = Sniper({ x: v.x - 520, y: v.y - 200 }, v, o => { for (let d = 16; d < 110; d += 8) if (Story.api.blocked(o.x - d, o.y - d * .4, 2)) return true; return false }, 55);
     }
     if (p.hp <= 0) Story.api.kill(p, null, 'shot');
     if (p.dead) S.fail = 'Фантом погиб.'; else if (t <= 0) S.fail = 'Не успели до взрыва.';

@@ -24,16 +24,35 @@ const INTRO = [
   [14, t => { hill(t); [.14, .24, .34].forEach((x, i) => A().soldier(W * x + t * 8, H * .72, H / 500, { walk: t * 4 + i })); fall(t, 1) }, 'Высадка. Дальше пешком, следы заметает не сразу.'],
   [14, t => { hill(t); g.strokeStyle = '#f336'; g.beginPath(); g.moveTo(W * .7, H * .45); g.lineTo(W * (.1 + t / 30), H * .8); g.stroke(); C(W * .7, H * .45, 3 + Math.abs(Math.sin(t * 4)) * 6, '#fff'); fall(t, 1) }, 'Голос по радио: «Я вас ждал. Мой стрелок тоже.»']
 ];
-const sniper = { col: 1 };
+const L = (x1, y1, x2, y2, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke() };
+const arm = (x, y, side) => { L(W * (.5 + side * .55), H * 1.15, x, y, H * .17, '#141c52'); C(x, y, H * .075, '#0b0c10'); for (let i = 0; i < 4; i++) C(x - side * H * .06, y - H * .045 + i * H * .03, H * .022, '#1a1b22') };
+function fpShot(t) { // выстрел глазами Фантома
+  const rec = t > 6 ? Math.max(0, 1 - (t - 6) * 2) : 0, sway = t < 6 ? Math.sin(t * 2.2) * H * .03 * (1 - t / 7) : 0;
+  g.save(); g.translate(sway, rec * H * .08); hill(t); const fall_ = Math.min(1, Math.max(0, (t - 6.2) / 1.2));
+  A().soldier(W * .5 + fall_ * H * .12, H * .53 + fall_ * H * .12, H / 500, { rot: fall_ * 1.5, gun: fall_ < .2, blood: t > 6 }); fall(t, 1);
+  if (t > 6 && t < 7.4) for (let i = 0; i < 40; i++) C(W * .5 + Math.cos(i * 2.4) * (t - 6) * (60 + i * 5), H * .42 + Math.sin(i * 2.4) * (t - 6) * 90 + (t - 6) ** 2 * 200, 2 + i % 4, '#a10d0d');
+  g.restore();
+  const z = Math.min(1, t / 3), r = H * (.55 - z * .22);
+  g.fillStyle = '#000d'; g.beginPath(); g.rect(0, 0, W, H); g.moveTo(W / 2 + r, H * .46); g.arc(W / 2, H * .46, r, 0, 7, true); g.fill(); L(W / 2 - r, H * .46, W / 2 + r, H * .46, 1.5, '#000'); L(W / 2, H * .46 - r, W / 2, H * .46 + r, 1.5, '#000'); C(W / 2, H * .46, 3, '#f22');
+  L(W * .62, H * 1.1 + rec * 40, W * .52, H * .78 + rec * 40, H * .09, '#111'); arm(W * .4, H * .93 + rec * 30, -1); arm(W * .66, H * .9 + rec * 40, 1);
+  if (t > 6 && t < 6.12) R(0, 0, W, H, '#ffe9b0cc');
+  if (t > 6 && !M.bang) { M.bang = 1; Sniper({ x: 0, y: 0 }, { x: 1, y: 1 }, () => true, 0).update(.3) }
+}
+function fpMoro(t, shoot) { // кабинет глазами Фантома
+  room(); A().soldier(W * .5, H * .8, H / 260, { gun: false, col: 1 }); const k = Math.min(1, t / 3);
+  R(0, H * .72, W, H, '#3a2718'); R(W * (.72 - k * .14), H * .73, W * .07, H * .03, '#111'); C(W * (.8 - k * .15), H * .73, H * .035, '#c99a72');
+  arm(W * .56, H * (1.2 - k * .4), 1); L(W * .56, H * (1.17 - k * .4), W * .52, H * (1.02 - k * .4), H * .05, '#15161a');
+  if (shoot && t > 5 && t < 5.15) R(0, 0, W, H, '#ffe9b0cc');
+}
 const OUTRO = a => [
-  [14, t => { hill(t); man(.25, .75, 1.1); man(.45, .78, 1.1, { gun: false, rot: -1.2, col: 1, blood: true }); fall(t, 1) }, 'Снайпер обезврежен. Он ещё дышит.'],
+  [14, t => fpShot(t), 'Вы ловите снайпера в прицел. Выдох. Выстрел. Он ранен.'],
   [14, () => { room(); man(.5, .9, 2.1, { gun: false, blood: true, col: 1 }) }, 'Верне: «Кукловод? Я? Мне платили за каждый выстрел.»'],
   [14, () => { room(); man(.5, .9, 2.1, { gun: false, blood: true, col: 1 }) }, 'Верне: «Капитана заказал тот, кто знал место обмена.»'],
   [14, t => { room(); R(W * .35, H * .3, W * .3, H * .35, '#111'); for (let i = 0; i < 12; i++) R(W * .38 + i * W * .02, H * .48 - Math.abs(Math.sin(t * 7 + i)) * H * .1, 6, Math.abs(Math.sin(t * 7 + i)) * H * .2, '#5f8') }, 'Запись в телефоне: «Лафон не должен дойти.» Это голос Моро.'],
   [16, t => { hill(t); for (let i = 0; i < 30; i++) C(W * (.7 + Math.sin(i * 7) * .15), H * .55 - ((t * 50 + i * 19) % 180), 10 + (t * 9 + i * 5) % 30, i % 3 ? '#ff8a1ecc' : '#333c'); [.15, .25].forEach(x => man(x + t / 100, .72, .9, { walk: t * 9 })); fall(t, 1) }, 'Санаторий заминирован. Бежим!'],
   [14, t => { hill(t); A().chopper(W * (.45 + t * .02), H * (.4 - t * .012), -.08, H / 700, t); fall(t, 1) }, 'Уходим. Верне и запись с нами.'],
   [12, () => { room(); man(.3, .8, 1.5); man(.72, .8, 1.5, { gun: false, flip: true, col: 1 }) }, 'Кабинет полковника Моро. Рассвет.'],
-  [8, () => { room(); man(.5, .9, 2, { gun: false, col: 1 }) }, a === 1 ? 'Моро: «Вы ничего не докажете.» Запись уже в эфире.' : 'Моро тянется к пистолету. Фантом быстрее.'],
+  [8, t => fpMoro(t, a !== 1), a === 1 ? 'Моро: «Вы ничего не докажете.» Запись уже в эфире.' : 'Моро тянется к пистолету. Фантом быстрее.'],
   [14, t => { sky('#d99a6a', '#4a5a7a'); R(0, H * .76, W, H, '#1d2a1c'); [.3, .43, .57, .7].forEach(x => man(x, .68, 1, { gun: false })) }, a === 1 ? 'Суд. Моро получил пожизненное. Лафон награждён посмертно.' : 'Дело закрыли. Правду знает только отряд.']
 ];
 function open_(shots, done) {
@@ -42,12 +61,13 @@ function open_(shots, done) {
   M = { shots, i: 0, t: 0, done }; let last = performance.now(); const me = M;
   const loop = n => { if (M !== me) return; if (M.said !== M.i) { M.said = M.i; window.Voice?.amb((M.shots === INTRO ? ['rain', 'rain', null, null, null, null, 'rotor', 'wind', 'wind'] : ['wind', null, null, null, 'fire', 'rotor'])[M.i] || null); window.Voice?.say(M.shots[M.i][2]) } const dt = Math.min(.1, (n - last) / 1000); last = n; M.t += dt; const [d, draw, text] = M.shots[M.i];
     A().use(g); g.save(); const z = 1 + M.t / d * .08; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2); draw(M.t); g.restore();
-    R(0, 0, W, H * .09, '#000'); R(0, H * .87, W, H, '#000'); g.fillStyle = '#eee'; g.textAlign = 'center'; g.font = `${Math.max(12, W / 55)}px monospace`; g.fillText(text.slice(0, M.t * 30 | 0), W / 2, H * .93, W - 20); g.font = '12px monospace'; g.fillText('Enter — пропустить катсцену', W / 2, H * .05);
+    R(0, 0, W, H * .09, '#000'); R(0, H * .87, W, H, '#000'); g.fillStyle = '#eee'; g.textAlign = 'center'; g.font = `${Math.max(12, W / 55)}px monospace`; g.fillText(text.slice(0, M.t * 30 | 0), W / 2, H * .93, W - 20); g.font = '12px monospace'; g.fillText('Клик — следующий слайд · Enter — пропустить всё', W / 2, H * .05);
     const f = Math.max(1 - M.t * 2, (M.t - d + .5) * 2); if (f > 0) R(0, 0, W, H, `rgba(0,0,0,${Math.min(1, f)})`);
     if (M.t >= d) { M.t = 0; if (++M.i >= M.shots.length) return close() } requestAnimationFrame(loop) };
   requestAnimationFrame(loop);
 }
 function close() { window.Voice?.stop(); const done = M.done; M = null; cv.remove(); done() }
+addEventListener('mousedown', e => { if (!M) return; e.stopImmediatePropagation(); M.t = Math.max(M.t, M.shots[M.i][0]) }, true);
 addEventListener('keydown', e => { if (!M) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.code === 'Enter') close() }, true);
 Story.startM3 = () => open_(INTRO, () => Story.begin(2, 0, {}));
 
@@ -75,7 +95,7 @@ function setup(S, api, section) {
   const foe = (x, y, o) => add('tr', 'Охранник', x, y, Object.assign({ kind: 'rifle', w: 'ak', col: '#e8eef4', armor: 0, hp: 70, mhp: 70, ammo: 90, a: Math.PI }, o));
   [[26, 12], [30, 31], [42, 22], [52, 9], [55, 35], [66, 18], [70, 28], [80, 23]].forEach(p => foe(p[0], p[1]));
   const boss = foe(86, 22, { name: 'Снайпер Верне', hp: 160, mhp: 160, sp: 0 });
-  const steps = []; let shot = 5, alarmed = 0, mag = 25, step = 0;
+  const steps = []; let shot = 5, sn = null, alarmed = 0, mag = 25, step = 0;
   S.script = dt => {
     const p = S.player; if (p.dead) { S.fail = 'Фантом погиб.'; return }
     step -= dt; if (p.moving && step <= 0) { step = .28; steps.push([p.x, p.y]); if (steps.length > 90) steps.shift() }
@@ -83,14 +103,15 @@ function setup(S, api, section) {
     if (boss.dead) return ending();
     boss.x = 86 * TS; boss.y = 22 * TS;
     S.obj = 'Доберитесь до снайпера на востоке. Увидел блик — прячься за дерево. Глушитель не поднимает тревогу';
+    if (sn && !sn.update(dt)) sn = null;
     if (p.x > 30 * TS && (shot -= dt) <= 0) { shot = 4.5;
-      const d = hyp(p.x - boss.x, p.y - boss.y) || 1; let cover = 0; for (let k = 20; k < 120 && k < d; k += 8) if (Story.api.blocked(p.x + (boss.x - p.x) / d * k, p.y + (boss.y - p.y) / d * k, 2)) cover = 1;
-      S.tracers.push({ x1: boss.x, y1: boss.y, x2: p.x, y2: p.y, t: .15 }); if (!cover && d > 200) p.hp -= 45; if (p.hp <= 0) Story.api.kill(p, boss, 'shot') }
+      sn = Sniper(boss, p, o => { const d = hyp(o.x - boss.x, o.y - boss.y) || 1; if (d < 200) return true; for (let k = 20; k < 120; k += 8) if (Story.api.blocked(o.x + (boss.x - o.x) / d * k, o.y + (boss.y - o.y) / d * k, 2)) return true; return false }, 45) }
   };
   S.drawHud = (c, w, h) => {
     const sx = x => (x - S.cam.x) * S.z + w / 2, sy = y => (y - S.cam.y) * S.z + h / 2;
     c.fillStyle = '#7d8ba055'; for (const [x, y] of steps) { c.beginPath(); c.arc(sx(x), sy(y), 3 * S.z, 0, 7); c.fill() }
     if (!S.nv) { const q = c.createRadialGradient(sx(S.player.x), sy(S.player.y), 60, sx(S.player.x), sy(S.player.y), 430); q.addColorStop(0, 'rgba(8,14,40,.05)'); q.addColorStop(1, 'rgba(8,14,40,.75)'); c.fillStyle = q; c.fillRect(0, 0, w, h) }
+    if (sn) sn.draw(c, sx, sy, S.z); Sniper.bleedFx(c, w, h);
     c.fillStyle = '#ffffffcc'; for (let i = 0; i < 110; i++) c.fillRect((i * 97 + Math.sin(S.time + i) * 25 + w) % w, (i * 53 + S.time * (40 + i % 5 * 12)) % h, 2, 2);
     if (shot < 1.3 && S.player.x > 30 * TS) { c.fillStyle = '#fff'; c.shadowColor = '#fff'; c.shadowBlur = 25; c.beginPath(); c.arc(Math.max(30, Math.min(w - 30, sx(boss.x))), Math.max(90, Math.min(h - 90, sy(boss.y))), 7, 0, 7); c.fill(); c.shadowBlur = 0 }
   };
