@@ -8,7 +8,7 @@ const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h) };
 const C = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill() };
 const L = (x, y, a, b, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(a, b); g.stroke() };
 const T = (s, y = H - 60, size = 20) => { g.font = size + 'px monospace'; g.textAlign = 'center'; R(W / 2 - g.measureText(s).width / 2 - 10, y - size, g.measureText(s).width + 20, size * 1.5, '#000a'); g.fillStyle = '#eee'; g.fillText(s, W / 2, y) };
-function hand(x, y, blood) { L(x, H + 80, x, y, 90, '#27333f'); C(x, y, 52, '#c99a72'); for (let i = -2; i < 2; i++) L(x + i * 24 + 12, y, x + i * 30 + 15, y - 85, 21, '#c99a72'); if (blood) for (let i = 0; i < 14; i++) C(x + Math.sin(i * 7) * 45, y - 30 + Math.cos(i * 5) * 55, 5 + i % 5 * 2, '#8b0b0bcc') }
+function hand(x, y, blood) { L(x, H + 80, x, y, 90, '#141c52'); C(x, y, 52, '#0b0c10'); for (let i = -2; i < 2; i++) L(x + i * 24 + 12, y, x + i * 30 + 15, y - 85, 21, '#0b0c10'); if (blood) for (let i = 0; i < 14; i++) C(x + Math.sin(i * 7) * 45, y - 30 + Math.cos(i * 5) * 55, 5 + i % 5 * 2, '#8b0b0bcc') }
 
 // --- миссия 2 ---
 let M = null; const K = {}; let mx = 0, my = 0, click = 0;
@@ -48,15 +48,14 @@ const blast = (x, y) => { spawn(50, { x, y, v: 420, g: 500, r: 4, life: 1.6, col
 const grad = (y0, y1, a, b) => { const q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, a); q.addColorStop(1, b); return q };
 const poly = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill() };
 function soldier(x, y, s, o = {}) {
-  g.save(); g.translate(x, y); g.rotate(o.rot || 0); g.scale(s * (o.flip ? -1 : 1), s); const w = o.walk || 0, u = o.col || '#2b3a46';
-  for (const k of [-1, 1]) { const q = Math.sin(w) * 14 * k; L(k * 8, 0, k * 10 + q, 34, 13, u); L(k * 10 + q, 34, k * 11 + q * 1.4, 64, 11, u); R(k * 11 + q * 1.4 - 8, 60, 20, 10, '#17130f') }
-  poly([[-20, -52], [20, -52], [15, 4], [-15, 4]], u); poly([[-17, -48], [17, -48], [15, -14], [-15, -14]], '#4a4a32'); for (let i = -1; i < 2; i++) R(i * 11 - 4, -28, 9, 15, '#36361f'); R(-16, -4, 32, 7, '#1c1c14');
-  C(0, -68, 13, o.bag ? '#a8895a' : '#c99a72');
-  if (o.bag) for (let i = -8; i < 9; i += 5) L(i, -80, i + 2, -56, 1, '#6d5433');
-  else { C(0, -73, 15, '#323a30'); R(-15, -74, 30, 6, '#323a30'); R(4, -84, 10, 6, '#111'); R(2, -70, 3, 3, '#222'); R(9, -70, 3, 3, '#222') }
-  L(-17, -44, -4, -20, 11, u); L(-4, -20, 22, -26, 9, u); C(22, -26, 6, '#222');
-  if (o.gun !== false) { L(-2, -24, 48, -32, 6, '#111'); L(12, -26, 10, -10, 6, '#111'); R(18, -40, 14, 6, '#222') }
-  if (o.blood) for (let i = 0; i < 7; i++) C(Math.sin(i * 9) * 13, -40 + i * 7, 2 + i % 3, '#8b0b0b');
+  g.save(); g.translate(x, y); g.rotate(o.rot || 0); g.scale(s * (o.flip ? -1 : 1), s); const w = o.walk || 0, u = '#141c52', K_ = '#07080d';
+  for (const k of [-1, 1]) { const q = Math.sin(w) * 14 * k; L(k * 8, 0, k * 10 + q, 34, 14, u); L(k * 10 + q, 34, k * 11 + q * 1.4, 60, 12, u); R(k * 11 + q * 1.4 - 9, 56, 21, 14, K_) }
+  poly([[-25, -54], [25, -54], [17, 4], [-17, 4]], u); for (let i = -1; i < 2; i++) R(i * 11 - 5, -28, 10, 17, K_); R(-17, -5, 34, 8, K_); R(-18, -70, 3, 24, K_); C(0, -44, 2, '#d22');
+  C(0, -68, 13, '#e8c39a'); poly([[-12, -68], [12, -68], [9, -56], [0, -53], [-9, -56]], '#3a2a10'); R(-7, -73, 4, 3, '#4ad'); R(3, -73, 4, 3, '#4ad'); C(0, -77, 14, '#0f1546'); R(-15, -78, 30, 5, '#0f1546');
+  g.save(); if (o.flip) g.scale(-1, 1); g.fillStyle = '#fff'; g.font = 'bold 11px monospace'; g.textAlign = 'center'; g.fillText('GIGN', 0, -34); g.restore();
+  L(-22, -48, -24, -18, 12, u); L(-24, -18, o.gun === false ? -24 : 4, o.gun === false ? 0 : -16, 10, u); C(o.gun === false ? -24 : 6, o.gun === false ? 2 : -16, 6, K_);
+  L(22, -48, 28, -26, 12, u); C(28, -24, 6, K_); if (o.gun !== false) { L(-4, -16, 48, -30, 6, '#111'); L(14, -20, 12, -4, 6, '#111') }
+  if (o.blood) for (let i = 0; i < 7; i++) C(Math.sin(i * 9) * 14, -40 + i * 7, 2 + i % 3, '#8b0b0b');
   g.restore();
 }
 function chopper(x, y, a, s, t, dmg) {

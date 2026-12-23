@@ -39,6 +39,15 @@ const R = (x, y, w, h, c) => { p.fillStyle = c; p.fillRect(x | 0, y | 0, w | 0, 
 function person(x, y, col, dir, ph, o) {
   o = o || {}; const s = o.s || 1; p.save(); p.translate(x | 0, y | 0); p.scale(dir * s, s);
   const w = Math.sin(ph) * 2;
+  if (o.helm) {
+    p.fillStyle = 'rgba(0,0,0,.35)'; p.fillRect(-6, -1, 12, 2);
+    R(-3 + w, -5, 3, 5, '#06070c'); R(0 - w, -5, 3, 5, '#06070c');
+    R(-4, -13, 9, 8, '#141c52'); R(-6, -13, 2, 7, '#141c52'); R(5, -13, 2, 7, '#141c52'); R(-6, -7, 2, 2, '#08080a'); R(5, -7, 2, 2, '#08080a');
+    for (let i = -3; i < 4; i += 2.4) R(i, -8, 2, 3, '#05060a'); R(-5, -16, 1, 4, '#05060a'); R(0, -12, 1, 1, '#d22');
+    R(-2, -18, 5, 5, '#e8c39a'); R(-2, -15, 5, 3, '#3a2a10'); R(-1, -17, 1, 1, '#4ad'); R(1, -17, 1, 1, '#4ad'); R(-3, -20, 7, 3, '#0f1546'); R(-2, -21, 5, 1, '#0f1546');
+    p.save(); p.scale(dir, 1); p.fillStyle = '#fff'; p.font = 'bold 3px monospace'; p.textAlign = 'center'; p.fillText('GIGN', 0, -9); p.restore();
+    if (o.gun) { R(2, -10, 9, 2, '#111'); R(5, -8, 2, 3, '#111') } p.restore(); return;
+  }
   R(-1 + w, -4, 2, 4, o.pants || '#2a2f3a'); R(0 - w, -4, 2, 4, o.pants || '#2a2f3a'); R(-2, -10, 5, 7, col); R(-3, -9, 1, 5, col); R(3, -9, 1, 5, col);
   R(-1, -14, 3, 4, o.skin || '#d8a888'); R(-1, -14, 3, 1, o.hair || '#3a2a1a');
   if (o.mask) R(-1, -14, 3, 3, '#111'); if (o.helm) { R(-2, -15, 5, 3, '#111c28'); R(-1, -14, 4, 1, '#1b2a3a') } if (o.bag) R(3, -6, 3, 4, o.bag);
@@ -202,11 +211,16 @@ function sceneAirport(t, T) {
 }
 
 // ---------- финал: вертолёт, вид от первого лица ----------
-function opr(x, y, o) { // боец, сидящий лицом к зрителю
-  o = o || {}; const c = o.c || '#2a3036';
-  R(x - 11, y + 20, 8, 22, '#1b2024'); R(x + 3, y + 20, 8, 22, '#1b2024'); R(x - 12, y + 40, 10, 4, '#0c0e10'); R(x + 2, y + 40, 10, 4, '#0c0e10');
-  R(x - 13, y - 2, 26, 26, c); R(x - 10, y + 2, 20, 8, '#3a434b'); R(x - 5, y + 12, 10, 6, '#3a434b'); R(x - 15, y + 2, 4, 18, c); R(x + 11, y + 2, 4, 18, c);
-  R(x - 8, y - 14, 16, 14, '#b58a68'); R(x - 10, y - 20, 20, 9, '#232a2f'); R(x - 11, y - 14, 22, 3, '#232a2f'); R(x - 6, y - 8, 12, 2, '#111'); R(x - 5, y - 5, 3, 1, '#222'); R(x + 2, y - 5, 3, 1, '#222');
+function opr(x, y, o) { // боец GIGN, сидящий лицом к зрителю
+  const br = Math.round(Math.sin(performance.now() / 420 + x) * 1), N = '#141c52', D = '#0d1338', K = '#06070c';
+  R(x - 12, y + 22, 10, 20, D); R(x + 2, y + 22, 10, 20, D); R(x - 14, y + 40, 12, 5, K); R(x + 2, y + 40, 12, 5, K);
+  y += br; R(x - 14, y - 2, 28, 26, N); R(x - 19, y, 7, 20, N); R(x + 12, y, 7, 20, N); R(x - 19, y - 2, 9, 5, D); R(x + 10, y - 2, 9, 5, D);
+  R(x - 19, y + 19, 7, 7, K); R(x + 12, y + 19, 7, 7, K);
+  for (const i of [-10, -3, 4]) { R(x + i, y + 13, 6, 9, K); R(x + i + 1, y + 14, 4, 1, '#2a2f45') } R(x - 14, y + 23, 28, 3, K);
+  R(x - 12, y - 6, 2, 14, K); R(x - 1, y - 1, 2, 2, '#d22');
+  p.fillStyle = '#fff'; p.font = 'bold 8px monospace'; p.textAlign = 'center'; p.fillText('GIGN', x, y + 10);
+  R(x - 7, y - 15, 14, 14, '#e8c39a'); R(x - 7, y - 8, 14, 8, '#3a2a10'); R(x - 4, y - 6, 8, 1, '#1d1406'); R(x - 5, y - 12, 3, 2, '#4ad'); R(x + 2, y - 12, 3, 2, '#4ad'); R(x - 5, y - 14, 3, 1, '#3a2a10'); R(x + 2, y - 14, 3, 1, '#3a2a10');
+  R(x - 9, y - 21, 18, 7, '#0f1546'); R(x - 7, y - 23, 14, 3, '#0f1546'); R(x - 9, y - 15, 18, 1, K);
 }
 function sceneOutro(t) {
   const sway = Math.sin(t * 1.7) * 1.6, shk = Math.sin(t * 31) * .5 + Math.sin(t * 19) * .4;
@@ -251,6 +265,10 @@ function sceneOutro(t) {
 const OUTRO = [{ d: 15.5, fn: sceneOutro, mark: [[0, 'rotor'], [0, 'musicO'], [3.6, 'click'], [3.9, 'flame'], [5.3, 'puff'], [6.6, 'rotor'], [10.2, 'drop'], [11.5, 'rotor']] }];
 
 // ---------- прогон ролика ----------
+const fx = (f, draw) => (t, ...r) => { f(t, ...r); draw(t) };
+const fxRain = t => { p.globalAlpha = .45; for (let i = 0; i < 150; i++) { const v = 260 + i % 5 * 40, y = (i * 47 + t * v) % PH, x = (i * 89 - t * 60 + PW * 20) % PW; R(x, y, 1, 7, '#bcd'); if (i % 9 === 0) R(x - 2, PH - 20 - i % 30, 5, 1, '#9ab') } p.globalAlpha = 1; if (t % 4.3 < .08) { p.globalAlpha = .5; R(0, 0, PW, PH, '#dfe8ff'); p.globalAlpha = 1 } bars() };
+const fxMotes = t => { for (let i = 0; i < 45; i++) { p.globalAlpha = .15 + .2 * Math.abs(Math.sin(t + i)); R((i * 71 + t * (6 + i % 7) + Math.sin(t + i) * 9) % PW, (i * 43 + Math.sin(t * .7 + i * 2) * 14 + PH) % PH, 1 + i % 2, 1 + i % 2, '#ffe9c0') } p.globalAlpha = 1 };
+sceneExterior = fx(sceneExterior, fxRain); sceneHall = fx(sceneHall, fxMotes); sceneBase = fx(sceneBase, fxMotes); sceneHeli = fx(sceneHeli, fxMotes);
 const SC = [
   { d: 4.6, fn: sceneExterior, mark: [[0.2, 'plane']] },
   { d: 5.4, fn: sceneHall, mark: [[0.5, 'chime']] },
