@@ -87,13 +87,22 @@ function sceneHall(t) { // 0..5.2
   const dx = 560 - cam * 1.1; R(dx, 108, 40, 60, '#2a2f36'); R(dx + 3, 112, 34, 54, '#161a1f'); txt('ОХРАНА', dx + 20, 106, '#c33', 7, 'center');
   R(0, 0, PW, 3, '#333'); vign(.4); caption(t, .3, 4.8, 'В ТЕРМИНАЛЕ — ТЫСЯЧИ ПАССАЖИРОВ');
 }
+let G1s = null;
+// кровь охранника: брызги от попадания, рана и лужа остаются до конца сцены
+function gore1(t, gx, gy) {
+  if (!G1s || t < G1s.lt - .5) G1s = Object.assign(Gore.scene({ pixel: 1, k: .17, ground: 190 }), { lt: t, shot: 0 });
+  const dt = t - G1s.lt; G1s.lt = t; if (dt > 0 && dt < .25) G1s.update(dt);
+  if (!G1s.shot && t > 4.1) { G1s.shot = 1; G1s.spray(gx + 2, gy - 9, Math.PI + .15, 1.1, 34, .8); G1s.spray(gx, gy - 9, -Math.PI / 2, .6, 10, .9); G1s.wound('g', 0, -8, 1.6); G1s.pool(gx + 18, 188, 15) }
+  return G1s;
+}
 function sceneSecurity(t) { // 0..9.2
   p.fillStyle = '#10151b'; p.fillRect(0, 0, PW, PH); R(0, 150, PW, 66, '#1c222a'); R(0, 0, PW, 20, '#0b0e12');
   for (let i = 0; i < 8; i++) { const x = 30 + (i % 4) * 66, y = 28 + (i >> 2) * 44, f = Math.floor(t * 6 + i) % 3; R(x, y, 58, 38, '#05080b'); R(x + 3, y + 3, 52, 32, ['#17334a', '#1d3a28', '#2a2a3a'][(i + f) % 3]); for (let j = 0; j < 4; j++) R(x + 6 + ((j * 13 + t * 20) % 40), y + 6 + j * 7, 8, 3, 'rgba(255,255,255,.35)'); }
   R(60, 150, 250, 16, '#2e353d'); R(60, 166, 6, 40, '#2a3036'); R(300, 166, 6, 40, '#2a3036'); R(150, 144, 40, 6, '#10161c'); R(158, 146, 24, 2, '#3a4a5a'); // стол и клавиатура
   // охранник
-  const shot = t > 4.1; let gx = 128, gy = 150; if (!shot) { person(gx, gy, '#2f4157', 1, 0, { hair: '#222' }); R(gx - 4, gy - 22, 10, 8, '#c9b99a'); R(gx - 3, gy - 6, 4, 6, '#2a2f3a'); const cup = t < 3.4; if (cup) R(gx + 4, gy - 11, 3, 3, '#ddd') }
-  else { const k = clamp((t - 4.1) * 1.8, 0, 1); p.save(); p.translate(gx + k * 14, gy + k * 38); p.rotate(k * 1.55); R(-2, -10, 5, 7, '#2f4157'); R(-1, -14, 3, 4, '#d8a888'); R(-2, -4, 2, 4, '#2a2f3a'); R(0, -4, 2, 4, '#2a2f3a'); p.restore(); if (k > .5) { p.globalAlpha = clamp((t - 4.6) * .5, 0, .8); R(gx + 6, 186, 26, 5, '#7a1111'); R(gx + 24, 188, 14, 3, '#5a0c0c'); p.globalAlpha = 1 } }
+  const shot = t > 4.1; let gx = 128, gy = 150; const G1 = gore1(t, gx, gy); if (!shot) { person(gx, gy, '#2f4157', 1, 0, { hair: '#222' }); R(gx - 4, gy - 22, 10, 8, '#c9b99a'); R(gx - 3, gy - 6, 4, 6, '#2a2f3a'); const cup = t < 3.4; if (cup) R(gx + 4, gy - 11, 3, 3, '#ddd') }
+  else { const k = clamp((t - 4.1) * 1.8, 0, 1); p.save(); p.translate(gx + k * 14, gy + k * 38); p.rotate(k * 1.55); R(-2, -10, 5, 7, '#2f4157'); R(-1, -14, 3, 4, '#d8a888'); R(-2, -4, 2, 4, '#2a2f3a'); R(0, -4, 2, 4, '#2a2f3a'); Gore.drawWounds(p, G1.W.g, G1.t, true); p.restore(); if (k > .5) { p.globalAlpha = clamp((t - 4.6) * .5, 0, .8); R(gx + 6, 186, 26, 5, '#7a1111'); R(gx + 24, 188, 14, 3, '#5a0c0c'); p.globalAlpha = 1 } }
+  G1.draw(p);
   // боевики
   const m1x = lerp(420, 230, ease(clamp(t / 3.2, 0, 1))); const m2x = lerp(450, 240 - 28, ease(clamp((t - .4) / 3.2, 0, 1)));
   const aim = t > 3.3 && t < 5.2;

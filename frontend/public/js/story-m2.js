@@ -56,7 +56,8 @@ function soldier(x, y, s, o = {}) {
   g.save(); if (o.flip) g.scale(-1, 1); g.fillStyle = '#fff'; g.font = 'bold 11px monospace'; g.textAlign = 'center'; if (o.col !== 1) g.fillText('GIGN', 0, -34); g.restore();
   L(-22, -48, -24, -18, 12, u); L(-24, -18, o.gun === false ? -24 : 4, o.gun === false ? 0 : -16, 10, u); C(o.gun === false ? -24 : 6, o.gun === false ? 2 : -16, 6, K_);
   L(22, -48, 28, -26, 12, u); C(28, -24, 6, K_); if (o.gun !== false) { L(-4, -16, 48, -30, 6, '#111'); L(14, -20, 12, -4, 6, '#111') }
-  if (o.blood) for (let i = 0; i < 7; i++) C(Math.sin(i * 9) * 14, -40 + i * 7, 2 + i % 3, '#8b0b0b');
+  if (o.blood) { for (let i = 0; i < 7; i++) C(Math.sin(i * 9) * 14, -40 + i * 7, 2 + i % 3, '#8b0b0b'); window.Gore && Gore.drawWounds(g, Gore.BAT, 99) }
+  if (o.gw) Gore.drawWounds(g, o.gw, o.gt || 0);
   g.restore();
 }
 function chopper(x, y, a, s, t, dmg) {

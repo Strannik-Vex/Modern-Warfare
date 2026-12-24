@@ -67,7 +67,7 @@ function spawnInterior(S) {
   disguised(S, 72, 47, 'blood'); for (let i = 0; i < 3; i++) civ(S, 74 + i * 2, 53);
   // ----- пост охраны -----
   terr(S, 'smg', 76, 32, null, { zone: 'sec' }); terr(S, 'rifle', 80, 35, [[80, 35], [78, 31]], { zone: 'sec' });
-  const guard = api.addE({ team: 'civ', name: 'Охранник', x: tp(74, 34)[0], y: tp(74, 34)[1], dead: 1, deadT: 5, hp: 0, col: '#2f4157', a: .5 }); guard.hidden = 0; S.civDeadSilent = guard;
+  const guard = api.addE({ team: 'civ', name: 'Охранник', x: tp(74, 34)[0], y: tp(74, 34)[1], dead: 1, deadT: 5, hp: 0, col: '#2f4157', a: .5 }); guard.hidden = 0; S.civDeadSilent = guard; (S.pools || (S.pools = [])).push({ x: guard.x + 6, y: guard.y + 4, r: 12, max: 20, a: .3 }); for (let i = 0; i < 9; i++) S.blood.push({ x: guard.x + rr(-34, 10), y: guard.y + rr(-14, 18), r: rr(1.5, 4), t: 9999 });
   S.objects.push({ x: tp(75, 31.8)[0], y: tp(75, 31.8)[1], r: 70, label: 'включить камеры охраны', done: 0, hidden: 1, fn: S => { S.minimap = 1; S.flags.cams = 1; Story.sub('Фантом', 'Камеры подключены. Вижу всю картину.', '#ffe08a'); Story.sub('Дым', 'Красные точки — это они. Идеально.', '#bfe8ff'); updateObjective(S) } });
   S.trig = [
     { x: 47.5 * TS, y: 55.5 * TS, r: 90, once: 1, fn: S => hallEnter(S) },

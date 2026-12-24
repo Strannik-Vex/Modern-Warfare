@@ -29,8 +29,9 @@ const arm = (x, y, side) => { L(W * (.5 + side * .55), H * 1.15, x, y, H * .17, 
 function fpShot(t) { // выстрел глазами Фантома
   const rec = t > 6 ? Math.max(0, 1 - (t - 6) * 2) : 0, sway = t < 6 ? Math.sin(t * 2.2) * H * .03 * (1 - t / 7) : 0;
   g.save(); g.translate(sway, rec * H * .08); hill(t); const fall_ = Math.min(1, Math.max(0, (t - 6.2) / 1.2));
-  A().soldier(W * .5 + fall_ * H * .12, H * .53 + fall_ * H * .12, H / 500, { rot: fall_ * 1.5, gun: fall_ < .2, blood: t > 6 }); fall(t, 1);
-  if (t > 6 && t < 7.4) for (let i = 0; i < 40; i++) C(W * .5 + Math.cos(i * 2.4) * (t - 6) * (60 + i * 5), H * .42 + Math.sin(i * 2.4) * (t - 6) * 90 + (t - 6) ** 2 * 200, 2 + i % 4, '#a10d0d');
+  const G = M.g1 && M.g1.lt <= t + .5 ? M.g1 : (M.g1 = Object.assign(Gore.scene({ k: H / 700, ground: H * .74 }), { lt: t, shot: 0 })); const gdt = t - G.lt; G.lt = t; if (gdt > 0 && gdt < .25) G.update(gdt);
+  if (!G.shot && t > 6) { G.shot = 1; G.spray(W * .5, H * .45, -Math.PI / 2, 1.5, 46, 2.4); G.spray(W * .5, H * .45, Math.PI / 2, 1, 22, 1.2); G.wound('v', 0, -42, 5); G.pool(W * .5 + H * .1, H * .745, H * .09) }
+  A().soldier(W * .5 + fall_ * H * .12, H * .53 + fall_ * H * .12, H / 500, { rot: fall_ * 1.5, gun: fall_ < .2, blood: t > 6, gw: G.W.v, gt: G.t }); G.draw(g); fall(t, 1);
   g.restore();
   const z = Math.min(1, t / 3), r = H * (.55 - z * .22);
   g.fillStyle = '#000d'; g.beginPath(); g.rect(0, 0, W, H); g.moveTo(W / 2 + r, H * .46); g.arc(W / 2, H * .46, r, 0, 7, true); g.fill(); L(W / 2 - r, H * .46, W / 2 + r, H * .46, 1.5, '#000'); L(W / 2, H * .46 - r, W / 2, H * .46 + r, 1.5, '#000'); C(W / 2, H * .46, 3, '#f22');
@@ -110,6 +111,7 @@ function sniperFig(x, y, s, o = {}) {
   R(-46, 30, 92, 14, shade); poly([[-36, -62], [36, -62], [50, 34], [-50, 34]], white); R(-50, -8, 100, 5, shade); R(-4, -62, 8, 96, shade);
   C(0, -84, 19, '#d3ae8b'); R(-20, -76, 40, 22, dark);
   g.fillStyle = white; g.beginPath(); g.arc(0, -92, 22, Math.PI, 0); g.fill(); R(-22, -95, 44, 6, white); R(-12, -86, 8, 4, '#111'); R(4, -86, 8, 4, '#111'); R(-12, -89, 8, 2, '#b9bfc8'); R(4, -89, 8, 2, '#b9bfc8');
+  if (o.gw) Gore.drawWounds(g, o.gw, o.gt || 0);
   if (a === 0) { L(-36, -52, -16, -4, 13, white); L(36, -52, 16, -4, 13, white); C(-12, -2, 8, skin); C(12, -2, 8, skin) }
   else { L(-36, -52, -22, -4, 13, white); C(-20, -2, 8, skin);
     if (a === 1) { L(36, -52, 58, -48, 13, white); C(62, -48, 8, skin); C(70, -48, 11, '#0a0a0a'); C(70, -48, 5, '#000'); R(58, -44, 22, 7, '#111') }
@@ -128,8 +130,11 @@ function fpInterrogate(t, pn) {
   room(); R(0, H * .72, W, H, '#2a1e15'); R(0, H * .71, W, 6, '#161009');
   const arm_ = t < 7.6 ? 0 : t < SH1 - .5 ? 1 : t < SH2 - .3 ? 2 : 3;      // положение руки с пистолетом
   const slump = t > SH2 ? easeIO(cl01((t - SH2) / .7)) : 0;
-  if (pn) { const fall_ = t > SH1 ? easeIO(cl01((t - SH1) / .55)) : 0; A().use(g); A().soldier(W * .86, H * .76 + fall_ * H * .12, H / 330, { flip: true, gun: false, rot: -fall_ * 1.5 }) }
-  sniperFig(W * .5 + slump * W * .02, H * .74 + slump * H * .1, H / 230, { arm: arm_, rot: slump * .8 });
+  const G = M.g2 && M.g2.lt <= t + .5 ? M.g2 : (M.g2 = Object.assign(Gore.scene({ k: H / 700, ground: H * .86 }), { lt: t, s1: 0, s2: 0 })); const gdt = t - G.lt; G.lt = t; if (gdt > 0 && gdt < .25) G.update(gdt);
+  if (!G.s1 && t > SH1) { G.s1 = 1; if (pn) { G.spray(W * .86 - H * .03, H * .76 - H * .13, 0, 1.3, 40, .9); G.spray(W * .86, H * .76 - H * .13, Math.PI, .6, 14, .8); G.wound('p', -6, -40, 5); G.pool(W * .86, H * .87, H * .08) } }
+  if (!G.s2 && t > SH2) { G.s2 = 1; G.spray(W * .5 + H * .05, H * .74 - H * .4, Math.PI, 1.4, 44, .9); G.spray(W * .5 + H * .05, H * .74 - H * .4, -Math.PI / 2, .8, 16, .9); G.wound('s', 8, -92, 4.5); G.wound('s', 0, -50, 3.5); G.pool(W * .5 + H * .06, H * .87, H * .1) }
+  if (pn) { const fall_ = t > SH1 ? easeIO(cl01((t - SH1) / .55)) : 0; A().use(g); A().soldier(W * .86, H * .76 + fall_ * H * .12, H / 330, { flip: true, gun: false, rot: -fall_ * 1.5, gw: G.W.p, gt: G.t }) }
+  sniperFig(W * .5 + slump * W * .02, H * .74 + slump * H * .1, H / 230, { arm: arm_, rot: slump * .8, gw: G.W.s, gt: G.t }); G.draw(g);
   if (t > SH1 && t < SH1 + .08) { C(W * .5 + H * .31, H * .74 - H * .23, H * .09, '#ffe9b0') }
   if (t > SH2 && t < SH2 + .08) { C(W * .5 + H * .05, H * .74 - H * .43, H * .07, '#ffd8a0') }
   if (t > 12.4) { const bl = Math.floor(t * 2) % 2, cx = W * .56, cy = H * .88, k = Math.min(1, (t - 12.4) / .6); R(cx - H * .07, cy - H * .035, H * .14, H * .07, '#15171c'); R(cx - H * .06, cy - H * .027, H * .12, H * .054, '#0b2b12'); g.fillStyle = bl ? '#ff3030' : '#8a1a1a'; g.font = `bold ${H * .04}px monospace`; g.textAlign = 'center'; g.fillText('00:' + String(Math.max(0, 10 - Math.floor(Math.max(0, t - 14.5)))).padStart(2, '0'), cx, cy + H * .012); C(cx + H * .075, cy - H * .035, H * .008, bl ? '#f33' : '#400'); g.globalAlpha = bl ? .35 * k : 0; C(cx, cy, H * .22, '#f22'); g.globalAlpha = 1 }

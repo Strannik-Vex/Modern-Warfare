@@ -47,7 +47,9 @@ const F = [
   { name: 'УДАР СВЕРХУ', path: [[0, .7, .9, 4.6], [.6, .56, .05, 1.8], [.8, .52, .42, 1.8], [1.4, .53, .46, 1.9], [1.8, .7, .1, 1.6]], hits: [.8], dir: -1.6 },
   { name: 'БОКОВОЙ В ШЕЮ', path: [[0, -.1, .7, -.6], [.55, .2, .46, 0], [.72, .42, .52, 0], [1.3, .45, .54, .15], [1.8, .05, .8, -.3]], hits: [.72, 1.3], dir: 3.14 }
 ];
+let GK = null;
 function draw(dt) {
+  if (!GK) GK = Gore.scene({ k: H / 720, flat: 1 }); GK.update(dt);
   if (fin) {
     const f = fin.f, t = fin.t += dt, p = f.path; let i = 0; while (i < p.length - 2 && t > p[i + 1][0]) i++;
     const a = p[i], b = p[i + 1], k = ease((t - a[0]) / (b[0] - a[0])), m = j => a[j] + (b[j] - a[j]) * k;
@@ -55,20 +57,20 @@ function draw(dt) {
     g.save(); g.translate(rr(-sh, sh), rr(-sh, sh));
     g.fillStyle = 'rgba(8,10,14,.93)'; g.fillRect(-60, -60, W + 120, H + 120);
     const s = H / 720; enemy(W * .5 + (f.dir ? Math.cos(f.dir) : 1) * n * 14, H * .46 + dead * H * .8, s * (1.25 + ease(t / .4) * .15), dead * (f.dir > 1 ? -.8 : .8) + n * .06);
-    if (n > fin.hit) { fin.hit = n; fin.sh = 34; snd(.18, 500, 1.4); snd(.5, 1400, .7); burst(W * (f === F[1] ? .5 : .52), H * (f === F[1] ? .68 : f === F[2] ? .42 : .52), 110, f.dir - .5, 800 * s); wet(7) }
-    blood(dt); g.save(); g.translate(m(1) * W, m(2) * H); g.scale(s, s); knifeHand(0, 0, m(3)); g.restore(); g.restore();
+    if (n > fin.hit) { fin.hit = n; fin.sh = 34; snd(.18, 500, 1.4); snd(.5, 1400, .7); burst(W * (f === F[1] ? .5 : .52), H * (f === F[1] ? .68 : f === F[2] ? .42 : .52), 110, f.dir - .5, 800 * s); wet(7); const hx = W * (f === F[1] ? .5 : .52), hy = H * (f === F[1] ? .68 : f === F[2] ? .42 : .52); GK.spray(hx, hy, f.dir - .5, 1.5, 46, 1); GK.spray(hx, hy, -Math.PI / 2, .9, 16, 1.2) }
+    blood(dt); GK.draw(g); g.save(); g.translate(m(1) * W, m(2) * H); g.scale(s, s); knifeHand(0, 0, m(3)); g.restore(); g.restore();
     g.fillStyle = `rgba(150,0,0,${Math.min(.35, n * .12)})`; g.fillRect(0, 0, W, H);
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H * .08); g.fillRect(0, H * .92, W, H * .08);
     if (dead > .3) { g.fillStyle = '#e8d9d9'; g.font = 'bold 26px monospace'; g.textAlign = 'center'; g.fillText(f.name, W / 2, H * .86) }
     if (t > 2.2) { fin = null; splats.forEach(s => s.a = .7) }
   } else {
     if (slash > 0) { slash -= dt; const k = 1 - slash / .32, x = W * (1.05 - k * .85), y = H * (.55 + k * .35); g.strokeStyle = `rgba(255,255,255,${.5 * (1 - k)})`; g.lineWidth = 14; g.beginPath(); g.arc(W * .5, H * 1.25, H * .72, -.5, -.5 - k * 2, true); g.stroke(); knifeHand(x, y, 3.3 - k * .8) }
-    blood(dt); splats.forEach(s => s.a -= dt * .5); splats = splats.filter(s => s.a > 0);
+    blood(dt); GK.draw(g); splats.forEach(s => s.a -= dt * .5); splats = splats.filter(s => s.a > 0);
   }
 }
 function loop(n) {
   const dt = Math.min(.05, (n - last) / 1000); last = n; g.clearRect(0, 0, W, H); draw(dt);
-  if (fin || slash > 0 || drops.length || splats.length) requestAnimationFrame(loop); else { running = 0; cv.remove() }
+  if (fin || slash > 0 || drops.length || splats.length || (GK && GK.parts.length)) requestAnimationFrame(loop); else { running = 0; cv.remove() }
 }
 function show() {
   if (!cv) { cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;z-index:45;width:100%;height:100%;pointer-events:none'; g = cv.getContext('2d') }

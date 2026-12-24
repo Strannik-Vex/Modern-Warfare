@@ -211,6 +211,7 @@ function hurt(e, d, src, kind) {
   if (e === S.player && src && !e.dead) window.Hud?.hit(src);
   if (e.dead || e.immortal) return; if (e.team === 'op' && e.armor) d *= .72; e.hp -= d; e.hit = .15; sfx('hit', e.x, e.y);
   S.blood.push({ x: e.x + rr(-5, 5), y: e.y + rr(-5, 5), r: rr(2, 5), t: 30 }); if (S.blood.length > 160) S.blood.shift();
+  if (src && (kind === 'bullet' || kind === 'shot' || kind === 'blast') && e.team !== 'civ' || kind === 'shot') { const a = src ? Math.atan2(e.y - src.y, e.x - src.x) : rr(0, 6.28), n = Math.min(14, 4 + (d / 4 | 0)); for (let i = 0; i < n; i++) { const v = rr(60, 220), aa = a + rr(-.6, .6); S.parts.push({ x: e.x, y: e.y, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, t: rr(.25, .6), c: pick(['#6e0909', '#8c0e0e', '#a81414']), s: rr(1.5, 3.2) }) } S.blood.push({ x: e.x + Math.cos(a) * rr(10, 26), y: e.y + Math.sin(a) * rr(10, 26), r: rr(1.5, 3.5), t: 40 }) }
   if (e === S.player) { S.hurtFx = .35; S.sinceHurt = 0 }
   if (e.team === 'op' && !e.bleed && d > (e === S.player ? 5 : 8) && rnd() < (e === S.player ? .4 : .25)) { e.bleed = 1; if (e === S.player) sub('Фантом', 'Кровотечение! H — перевязка.', '#f66') }
   if (src === S.player && e !== S.player && (e.team === 'op' || e.team === 'cap') && e.hp > 0) bark(e, pick(['Свои! Не стреляй!', 'Эй, это я!', 'Огонь по своим!']), 2);
