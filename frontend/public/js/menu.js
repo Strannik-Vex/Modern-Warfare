@@ -50,9 +50,9 @@ function home() {
 }
 function story() {
   const box = page('story'), sv = store('mwfSave'); box.innerHTML = `<h1>СЮЖЕТ</h1><p>Бюджет отряда: ${G.money} €</p>`;
-  const go = (m, cp) => { hide(); G.gl = 3; if (m === 2) cp ? Story.begin(2, cp, {}) : Story.startM3(); else if (m === 0) cp ? Story.begin(0, cp, {}) : Story.start(); else cp ? Story.begin(1, cp, {}) : Story.startM2() };
+  const go = (m, cp, f) => { hide(); G.gl = 3; if (m === 3) Story.begin(3, 0, f || {}); else if (m === 2) cp ? Story.begin(2, cp, {}) : Story.startM3(); else if (m === 0) cp ? Story.begin(0, cp, {}) : Story.start(); else cp ? Story.begin(1, cp, {}) : Story.startM2() };
   box.append(
-    btn('ПРОДОЛЖИТЬ', () => go(sv.m, sv.cp), !sv),
+    btn('ПРОДОЛЖИТЬ', () => go(sv.m, sv.cp, sv.f), !sv),
     btn('НОВАЯ ИГРА', () => { store('mwfSave', { m: 0, cp: 0 }); go(0, 0) }),
     btn('МИССИЯ 2: ОБМЕН', () => go(1, 0)),
     btn('МИССИЯ 3: КУКЛОВОД', () => go(2, 0)),
@@ -73,7 +73,7 @@ function settings() {
     btn('Сбросить сюжет и оружие', () => { try { localStorage.removeItem('mwfSave'); localStorage.removeItem('mwfGun') } catch (e) { } location.reload() }),
     btn('← НАЗАД', story));
 }
-setInterval(() => { if (window.Story && Story.active) { if (view) hide(); const S = Story.get(); if (S) store('mwfSave', { m: S.missionIdx || 0, cp: S.checkpoint || 0 }) } }, 1000);
+setInterval(() => { if (window.Story && Story.active) { if (view) hide(); const S = Story.get(); if (S) store('mwfSave', { m: S.missionIdx || 0, cp: S.checkpoint || 0, f: S.missionIdx === 3 ? { surv: S.flags.surv, partner: S.flags.partner } : undefined }) } }, 1000);
 const orig = menu;
 window.menu = function () { const fromStory = Story.wasStory; orig.apply(this, arguments); Story.wasStory = 0; fromStory ? story() : home() };
 const stop = Story.stop; Story.stop = () => { Story.wasStory = 1; stop() };

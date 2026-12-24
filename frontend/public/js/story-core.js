@@ -196,6 +196,7 @@ function renderStatic(m) {
   m.color = cv1; m.gray = cv2;
 }
 
+Story.renderStatic = renderStatic;
 // ---------- сущности ----------
 let uid = 1;
 function mkE(o) { return Object.assign({ id: uid++, x: 0, y: 0, a: 0, hp: 100, mhp: 100, r: 10, sp: 110, cd: 0, rl: 0, ph: 0, dead: 0, state: 'idle', say: '', sayT: 0, hit: 0, blind: 0, gas: 0, vx: 0, vy: 0 }, o) }
