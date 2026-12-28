@@ -5,12 +5,12 @@ const rnd = Math.random, rr = (a, b) => a + rnd() * (b - a), TAU = Math.PI * 2;
 let chunks = [], dust = [], labels = [];
 function debris(x, y, n, col, power, dir) {
   for (let i = 0; i < n; i++) { const a = dir === undefined ? rnd() * TAU : dir + rr(-.8, .8), v = rr(.2, 1) * power; chunks.push({ x, y, z: rr(3, 20), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rr(20, 140), s: rr(2, 5), col, t: rr(6, 14) }) }
-  if (chunks.length > 160) chunks.splice(0, chunks.length - 160);
+  if (chunks.length > 260) chunks.splice(0, chunks.length - 260);
 }
 const colOf = o => o.t === 's' ? '#b59a63' : o.t === 'w' ? '#8a8d91' : '#9a7a5c';
 const puff = (x, y, n, r) => { for (let i = 0; i < n; i++) dust.push({ x: x + rr(-r, r), y: y + rr(-r, r), vx: rr(-18, 18), vy: rr(-18, 18), r: rr(5, 12), t: rr(.6, 1.6) }); if (dust.length > 40) dust.splice(0, dust.length - 40) };
 // --- кубики: стойкость = урон, нужный чтобы выбить кубик ---
-const MAT = { wood: { hp: 5, c: ['#8a6236', '#76522c'] }, brick: { hp: 14, c: ['#a0503a', '#8c4331'] }, concrete: { hp: 34, c: ['#8d9095', '#7b7e83'] }, metal: { hp: 55, c: ['#56656f', '#47545d'] } };
+const MAT = { wood: { hp: 5, c: ['#8a6236', '#76522c'] }, brick: { hp: 14, c: ['#a0503a', '#8c4331'] }, concrete: { hp: 34, c: ['#8d9095', '#7b7e83'] }, metal: { hp: 55, c: ['#56656f', '#47545d'] }, leaf: { hp: 3, c: ['#2f5a24', '#3d7030'] } };
 function makeVox(w, h, size, mat, keep, floor) {
   const nx = Math.ceil(w / size), ny = Math.ceil(h / size), v = { nx, ny, size, w, h, mat, floor, hp: new Float32Array(nx * ny), cv: document.createElement('canvas'), left: 0 };
   v.cv.width = nx * size; v.cv.height = ny * size; const g = v.cv.getContext('2d');
@@ -27,10 +27,11 @@ function carve(o, v, wx, wy, rad, power) {
   for (let j = Math.max(0, (wy - oy - rad) / s | 0); j <= Math.min(v.ny - 1, (wy - oy + rad) / s | 0); j++) for (let i = Math.max(0, (wx - ox - rad) / s | 0); i <= Math.min(v.nx - 1, (wx - ox + rad) / s | 0); i++) {
     const k = j * v.nx + i; if (!v.hp[k]) continue; const cx = ox + (i + .5) * s, cy = oy + (j + .5) * s, d = Math.hypot(cx - wx, cy - wy); if (d > rad + s / 2) continue;
     v.hp[k] = Math.max(0, v.hp[k] - power * (1 - d / (rad + s) * .6));
-    if (!v.hp[k]) { v.left--; out++; if (v.floor) { g.fillStyle = v.floor; g.fillRect(i * s, j * s, s, s) } else g.clearRect(i * s, j * s, s, s); if (out < 8) debris(cx, cy, 1, MAT[v.mat].c[0], 110) }
+    if (!v.hp[k]) { v.left--; out++; if (v.floor) { g.fillStyle = v.floor; g.fillRect(i * s, j * s, s, s) } else g.clearRect(i * s, j * s, s, s); if (out < (power > 50 ? 70 : 8)) debris(cx, cy, 1, MAT[v.mat].c[out % 2], power > 50 ? 260 : 110, power > 50 ? Math.atan2(cy - wy, cx - wx) : undefined) }
     else { g.fillStyle = '#0003'; g.fillRect(i * s + 1 + rnd() * 2, j * s + 1 + rnd() * 2, 2, 2) }
   }
   if (out > 3) puff(wx, wy, 2, rad / 2);
+  if (o.t === 'b' && o.hp > 0) { v.start = v.start || v.left + out; if (v.left < v.start * .3) { o.hp = 0; bhp.set(o.id, 0); debris(o.x, o.y, 90, MAT[v.mat].c[0], 220); puff(o.x, o.y, 25, o.w / 2) } }
 }
 const leak = o => { if (o.gas && o.vox.left < o.vox.nx * o.vox.ny * .75) { window.Gas?.cloud(o.x, o.y, o.gas); o.gas = 0 } };
 function solid(o, v, x, y, r) { // остались ли кубики в этой точке
@@ -52,6 +53,7 @@ const near = (x, y, f) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 
 const ZONES = [['ГОЛОВА', 2.6], ['ТОРС', 1], ['РУКА', .7], ['НОГА', .7]];
 const solidBase = blocked;
 window.Dmg = {
+  kit: { debris, puff, makeVox, carve, solid },
   propAt(x, y, r) { let hit = 0; near(x, y, o => { if (!hit && o.vox.left && Math.abs(o.x - x) < o.w / 2 + r && Math.abs(o.y - y) < o.h / 2 + r && solid(o, o.vox, x, y, r)) hit = o }); return hit },
   shot(e, b) {
     const sp = Math.hypot(b.vx, b.vy) || 1, off = Math.abs((e.x - b.x) * b.vy - (e.y - b.y) * b.vx) / sp, r = rnd(); // ближе к краю силуэта — конечности
@@ -66,13 +68,13 @@ window.Dmg = {
   wall(o, b) {
     debris(b.x, b.y, 2, colOf(o), 80, Math.atan2(-b.vy, -b.vx));
     if (o.prop) { carve(o, o.vox, b.x, b.y, 4 + b.d * .3, b.d); leak(o); return }
-    if (o.t === 'b' && o.hp > 0) { carve(o, wallVox(o), b.x, b.y, 4 + b.d * .25, b.d); o.hp -= b.d * .1; bhp.set(o.id, o.hp) }
+    if (o.t === 'b' && o.hp > 0) { carve(o, wallVox(o), b.x, b.y, 4 + b.d * .25, b.d); }
   },
   blast(x, y, r, d = 100) {
     puff(x, y, 8, r / 4);
     const hit = (o, v) => { if (Math.hypot(Math.max(0, Math.abs(o.x - x) - o.w / 2), Math.max(0, Math.abs(o.y - y) - o.h / 2)) < r) carve(o, v, x, y, r * .75, d * .6) };
     ncs(x, y, r + 200, c => { for (const o of c.o) if (o.t === 'b' && o.hp > 0) hit(o, wallVox(o)) });
-    near(x, y, o => { hit(o, o.vox); leak(o) }); window.Gas?.alarm(x, y, r * 3);
+    near(x, y, o => { hit(o, o.vox); leak(o) }); window.World?.blast(x, y, r, d); window.Gas?.alarm(x, y, r * 3);
     for (const c of chunks) { const l = Math.hypot(c.x - x, c.y - y); if (l < r && l > 1) { c.vx += (c.x - x) / l * 200; c.vy += (c.y - y) / l * 200; c.vz += 100 } }
   }
 };
@@ -93,7 +95,7 @@ const upd = update;
 window.update = function (dt) {
   const hurtOnes = A.concat([P]).filter(e => e.legs || e.arms).map(e => [e, e.x, e.y, e.cd, e.hp]);
   upd(dt);
-  for (const b of BL) { if (b.spent) continue; near(b.x, b.y, o => { if (!b.spent && o.vox.left && solid(o, o.vox, b.x, b.y, 3)) { carve(o, o.vox, b.x, b.y, 4 + b.d * .3, b.d); debris(b.x, b.y, 2, MAT[o.vox.mat].c[1], 80); b.spent = 1; b.l = 0 } }) }
+  for (const b of BL) { if (!b.spent) window.World?.bullet(b); if (b.spent) continue; near(b.x, b.y, o => { if (!b.spent && o.vox.left && solid(o, o.vox, b.x, b.y, 3)) { carve(o, o.vox, b.x, b.y, 4 + b.d * .3, b.d); debris(b.x, b.y, 2, MAT[o.vox.mat].c[1], 80); b.spent = 1; b.l = 0 } }) }
   for (const [e, x, y, cd, hp] of hurtOnes) { if (e.legs && !e.veh) { e.x = x + (e.x - x) * .55; e.y = y + (e.y - y) * .55; if (e.st !== 'd' && Math.hypot(e.x - x, e.y - y) > .3 && rnd() < dt * 4) blood(e.x, e.y, rr(1.5, 3)) }
     if (e.arms && e.cd > cd + .02) e.cd *= 1.6; if (e === P && P.hp > hp + 8) P.legs = P.arms = 0 }
   sim(dt);
@@ -105,6 +107,7 @@ window.Dmg.draw = function () {
   g.imageSmoothingEnabled = false;
   ncs(cam.x, cam.y, innerWidth / Z / 2 + 200, c => { for (const o of c.o) if (o.t === 'b' && o.hp > 0) { wallVox(o); put(o) } });
   near(cam.x, cam.y, put);
+  window.World?.draw(g, sx, sy, Z, seen);
   for (const c of chunks) { if (!seen(c.x, c.y)) continue; g.fillStyle = c.col; g.fillRect(sx(c.x), sy(c.y - c.z), c.s * Z, c.s * Z) }
   for (const d of dust) { if (!seen(d.x, d.y)) continue; g.globalAlpha = Math.min(.4, d.t * .25); g.fillStyle = '#b4a896'; g.beginPath(); g.arc(sx(d.x), sy(d.y), d.r * Z, 0, TAU); g.fill() }
   g.globalAlpha = 1; window.Gas?.draw(g, sx, sy, Z); g.font = 'bold 13px monospace'; g.textAlign = 'center'; g.fillStyle = '#ffd24a'; for (const l of labels) g.fillText(l.s, sx(l.x), sy(l.y) - 20 - (1 - l.t) * 20);
