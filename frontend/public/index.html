@@ -774,7 +774,7 @@ function render(dt){const gf=GF[S.gfx];g.setTransform(1,0,0,1,0,0);g.fillStyle='
  for(const q of PT){g.globalAlpha=Math.max(0,q.l/q.m);g.fillStyle=q.c;g.beginPath();g.arc(q.x,q.y,q.s*(1+(1-q.l/q.m)*.5),0,6.3);g.fill()}g.globalAlpha=1;
  for(const e of A)if(e.sayT>0&&vis(e)){g.font='11px Consolas';const w=g.measureText(e.say).width;g.fillStyle='rgba(0,0,0,.65)';g.fillRect(e.x-w/2-4,e.y-34,w+8,15);g.fillStyle=e.t=='a'?'#9fe08a':'#f0e0a0';g.fillText(e.say,e.x-w/2,e.y-23)}
  drawAir();if(bm){const m=wm();g.strokeStyle='#ff0';g.strokeRect((m.x/T|0)*T,(m.y/T|0)*T,T,T);g.beginPath();g.arc(P.x,P.y,170,0,6.3);g.strokeStyle='rgba(255,255,0,.3)';g.stroke();ghostB(m)}
- g.setTransform(1,0,0,1,0,0);
+ g.setTransform(1,0,0,1,0,0);window.Dmg?.draw();
  const nvA=(P.veh&&P.veh.k=='fpv'&&P.veh.nv)||(P.hasNV&&P.nvOn&&!P.veh),dk=dark()*(nvA?.1:1);if(dk>.05){if(!render.oc){render.oc=document.createElement('canvas')}const oc=render.oc;if(oc.width!=W||oc.height!=H){oc.width=W;oc.height=H}const o=oc.getContext('2d');o.globalCompositeOperation='source-over';o.fillStyle=NIGHT?`rgba(20,2,8,${dk})`:`rgba(4,8,26,${dk})`;o.fillRect(0,0,W,H);o.globalCompositeOperation='destination-out';
   const L=(x,y,r,a)=>{if(NIGHT)r*=.75;const X=(x-cam.x)*cam.z+W/2,Y=(y-cam.y)*cam.z+H/2,gr=o.createRadialGradient(X,Y,0,X,Y,r*cam.z);gr.addColorStop(0,`rgba(0,0,0,${a})`);gr.addColorStop(1,'rgba(0,0,0,0)');o.fillStyle=gr;o.fillRect(X-r*cam.z,Y-r*cam.z,2*r*cam.z,2*r*cam.z)};
   L(P.x,P.y,90,.55);L(P.x+Math.cos(P.a)*120,P.y+Math.sin(P.a)*120,170,.5);for(const p of PT)if(p.c=='#ffa030')L(p.x,p.y,50,.4);for(const e of A)if(e.fl>0)L(e.x,e.y,70,.5);if(P.fl>0)L(P.x,P.y,120,.7);if(P.light&&!P.veh){const X=(P.x-cam.x)*cam.z+W/2,Y=(P.y-cam.y)*cam.z+H/2,R2=430*cam.z,gr=o.createRadialGradient(X,Y,0,X,Y,R2);gr.addColorStop(0,'rgba(0,0,0,.98)');gr.addColorStop(.7,'rgba(0,0,0,.8)');gr.addColorStop(1,'rgba(0,0,0,0)');o.fillStyle=gr;o.beginPath();o.moveTo(X,Y);o.arc(X,Y,R2,P.a-.42,P.a+.42);o.fill()}g.drawImage(oc,0,0)}
@@ -1057,5 +1057,5 @@ boot();requestAnimationFrame(loop);
 
 </script>
 <script src="/js/online.js"></script>
-<script src="/js/gore.js"></script><script src="/js/story-core.js"></script><script src="/js/story-cut.js"></script><script src="/js/story-m1.js"></script><script src="/js/sniper.js"></script><script src="/js/story-m2.js"></script><script src="/js/story-m3.js"></script><script src="/js/voice.js"></script><script src="/js/hud.js"></script><script src="/js/damage.js"></script><script src="/js/menu.js"></script><script src="/js/settings.js"></script><script src="/js/support.js"></script>
+<script src="/js/gore.js"></script><script src="/js/story-core.js"></script><script src="/js/story-cut.js"></script><script src="/js/story-m1.js"></script><script src="/js/sniper.js"></script><script src="/js/story-m2.js"></script><script src="/js/story-m3.js"></script><script src="/js/voice.js"></script><script src="/js/hud.js"></script><script src="/js/damage.js"></script><script src="/js/fpv.js"></script><script src="/js/menu.js"></script><script src="/js/settings.js"></script><script src="/js/support.js"></script>
 </body></html>

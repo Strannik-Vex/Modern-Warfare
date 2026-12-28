@@ -94,9 +94,7 @@ window.update = function (dt) {
     if (e.arms && e.cd > cd + .02) e.cd *= 1.6; if (e === P && P.hp > hp + 8) P.legs = P.arms = 0 }
   sim(dt);
 };
-const ren = render;
-window.render = function (...a) {
-  ren.apply(this, a);
+window.Dmg.draw = function () {
   const g = document.querySelector('canvas').getContext('2d'), Z = cam.z, sx = x => (x - cam.x) * Z + innerWidth / 2, sy = y => (y - cam.y) * Z + innerHeight / 2, seen = (x, y) => Math.abs(x - cam.x) * Z < innerWidth && Math.abs(y - cam.y) * Z < innerHeight;
   g.save(); g.setTransform(devicePixelRatio && g.canvas.width > innerWidth ? g.canvas.width / innerWidth : 1, 0, 0, g.canvas.height > innerHeight ? g.canvas.height / innerHeight : 1, 0, 0);
   const put = o => { if (o.vox && o.vox.left && seen(o.x, o.y)) g.drawImage(o.vox.cv, sx(o.x - o.w / 2), sy(o.y - o.h / 2), o.vox.cv.width * Z, o.vox.cv.height * Z) };
