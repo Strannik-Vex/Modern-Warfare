@@ -20,7 +20,8 @@ function frame(n) {
   for (const h of hits) { const k = Math.min(1, h.t);
     g.lineCap = 'round'; for (const [r, w, a, span] of [[R, 26, .5, .55], [R + 24, 10, .3, .4]]) { g.strokeStyle = `rgba(220,20,20,${a * k})`; g.lineWidth = w; g.beginPath(); g.arc(W / 2, H / 2, r, h.a - span, h.a + span); g.stroke() }
     g.fillStyle = `rgba(220,20,20,${.28 * k})`; g.beginPath(); g.arc(W / 2 + Math.cos(h.a) * (R + 55), H / 2 + Math.sin(h.a) * (R + 55), 22, 0, TAU); g.fill() }
-  // компас
+  // компас (в захвате точек есть свой)
+  if (!window.Story?.active) return;
   const w = Math.max(220, Math.min(420, W * .32)), x0 = (W - w) / 2, y = s.top, head = ((s.p.a * 180 / Math.PI + 90) % 360 + 360) % 360;
   g.fillStyle = '#0008'; g.fillRect(x0, y, w, 30); g.save(); g.beginPath(); g.rect(x0, y, w, 30); g.clip(); g.textAlign = 'center'; g.font = 'bold 13px monospace';
   const names = { 0: 'С', 45: 'СВ', 90: 'В', 135: 'ЮВ', 180: 'Ю', 225: 'ЮЗ', 270: 'З', 315: 'СЗ' };
