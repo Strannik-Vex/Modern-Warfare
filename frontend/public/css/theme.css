@@ -47,3 +47,6 @@ input[type=checkbox]{accent-color:var(--acc);width:auto}
 .mwf-box{background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:14px;box-shadow:0 20px 80px rgba(0,0,0,.7);padding:24px 28px!important;min-width:320px}
 .mwf-box h2{color:var(--acc)!important;letter-spacing:2px}
 #mwf-bar{border-radius:20px!important;background:var(--panel)!important;border:1px solid var(--line)!important;padding:4px 12px!important}
+
+/* общая атмосфера: мягкая виньетка поверх игрового поля во всех режимах */
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(4,8,2,.38) 100%)}
