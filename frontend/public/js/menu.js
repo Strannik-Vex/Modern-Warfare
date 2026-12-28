@@ -14,11 +14,11 @@ const save = () => store('mwfGun', { money: G.money, own: G.own, eq: G.eq });
 G.pay = n => { G.money += n; save() };
 
 let root, cv, raf = 0, view = '';
-const btn = (t, f, off) => { const b = document.createElement('button'); b.innerHTML = t; b.disabled = !!off; b.style.cssText = `display:block;width:min(340px,80vw);margin:8px 0;padding:13px 18px;text-align:left;font:bold 17px monospace;background:#1b1e22e0;color:${off ? '#666' : '#eee'};border:0;border-left:4px solid ${off ? '#444' : '#d1b84a'};cursor:${off ? 'default' : 'pointer'}`; b.onclick = f; return b };
+const btn = (t, f, off) => { const b = document.createElement('button'); b.innerHTML = t; b.disabled = !!off; b.style.cssText = 'display:block;width:min(360px,80vw);margin:8px 0;padding:13px 18px;text-align:left;font:bold 16px Consolas,monospace;letter-spacing:.5px;background:linear-gradient(90deg,rgba(24,28,20,.92),rgba(24,28,20,.7));border:1px solid var(--line2);border-left:4px solid ' + (off ? '#444' : 'var(--acc)') + ';border-radius:8px'; b.onclick = f; return b };
 function hide() { cancelAnimationFrame(raf); view = ''; root && root.remove() }
 function page(name) {
   hide(); view = name;
-  root = document.createElement('div'); root.style.cssText = 'position:fixed;inset:0;z-index:35;background:#4a4d51;color:#eee;font-family:monospace;overflow:auto';
+  root = document.createElement('div'); root.style.cssText = 'position:fixed;inset:0;z-index:35;background:#4a4d51;color:var(--txt);font-family:Consolas,monospace;overflow:auto;zoom:var(--ui)';
   cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none';
   const box = document.createElement('div'); box.style.cssText = 'position:relative;padding:5vh 5vw';
   root.append(cv, box); document.body.appendChild(root); raf = requestAnimationFrame(art); return box;
@@ -47,6 +47,9 @@ function home() {
   card('СЮЖЕТ', '<path d="M20 55Q20 15 50 15T80 55V68H20Z"/><path d="M26 48H74V66H26Z" fill="#d8cf6a55"/><path d="M34 68V85H66V68"/>', story);
   card('ЗАХВАТ ТОЧЕК', '<path d="M28 90V10M28 14H80L66 30L80 46H28"/><ellipse cx="50" cy="90" rx="36" ry="7"/>', hide);
   box.appendChild(row);
+  const sm = document.createElement('div'); sm.style.cssText = 'display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:6vh';
+  for (const [t, f] of [['⚙ Настройки', () => MWSet.open('Управление', home)], ['💡 Поддержка и предложения', () => Support.open()]]) { const b = btn(t, f); b.style.width = 'auto'; sm.append(b) }
+  box.appendChild(sm);
 }
 function story() {
   const box = page('story'), sv = store('mwfSave'); box.innerHTML = `<h1>СЮЖЕТ</h1><p>Бюджет отряда: ${G.money} €</p>`;
@@ -57,7 +60,8 @@ function story() {
     btn('МИССИЯ 2: ОБМЕН', () => go(1, 0)),
     btn('МИССИЯ 3: КУКЛОВОД', () => go(2, 0)),
     btn('РЕДАКТИРОВАТЬ ОРУЖИЕ', shop),
-    btn('НАСТРОЙКИ', settings),
+    btn('НАСТРОЙКИ', () => MWSet.open('Геймплей', story)),
+    btn('ПОДДЕРЖКА И ПРЕДЛОЖЕНИЯ', () => Support.open()),
     btn('← НАЗАД', home));
 }
 function shop() {
@@ -66,14 +70,8 @@ function shop() {
     const b = btn(`${p.n} — ${on ? 'УСТАНОВЛЕНО (снять)' : own ? 'установить' : p.p + ' €'}<br><span style="font:13px monospace;color:#bbb">${p.d}</span>`, () => { if (!own) { if (G.money < p.p) return; G.money -= p.p; G.own[k] = 1 } G.eq[k] = !on; save(); shop() }, !own && G.money < p.p); b.style.width = 'min(560px,90vw)'; box.appendChild(b) }
   box.appendChild(btn('← НАЗАД', story));
 }
-function settings() {
-  const box = page('settings'); box.innerHTML = '<h2>НАСТРОЙКИ</h2>';
-  box.append(
-    btn(`Устройство: ${DEV === 'mob' ? 'телефон' : 'ПК'} (сменить)`, () => { hide(); devSelect() }),
-    btn('Сбросить сюжет и оружие', () => { try { localStorage.removeItem('mwfSave'); localStorage.removeItem('mwfGun') } catch (e) { } location.reload() }),
-    btn('← НАЗАД', story));
-}
 setInterval(() => { if (window.Story && Story.active) { if (view) hide(); const S = Story.get(); if (S) store('mwfSave', { m: S.missionIdx || 0, cp: S.checkpoint || 0, f: S.missionIdx === 3 ? { surv: S.flags.surv, partner: S.flags.partner } : undefined }) } }, 1000);
+window.MWHome = home;
 const orig = menu;
 window.menu = function () { const fromStory = Story.wasStory; orig.apply(this, arguments); Story.wasStory = 0; fromStory ? story() : home() };
 const stop = Story.stop; Story.stop = () => { Story.wasStory = 1; stop() };

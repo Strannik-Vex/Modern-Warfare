@@ -6,6 +6,7 @@ import pg from 'pg';
 import Redis from 'ioredis';
 import bcrypt from 'bcryptjs';
 import { createPresenceHub } from './presence.js';
+import { registerFeedback, isAdmin } from './feedback.js';
 
 const { DATABASE_URL, REDIS_URL, JWT_SECRET, PORT = 3000 } = process.env;
 if (!DATABASE_URL || !REDIS_URL || !JWT_SECRET) {
@@ -62,7 +63,10 @@ app.post('/api/auth/login', authLimit, async (req, rep) => {
   return { token: tokenFor(rows[0]), username: rows[0].username };
 });
 
-app.get('/api/me', { preHandler: auth }, async (req) => ({ id: req.user.id, username: req.user.name }));
+app.get('/api/me', { preHandler: auth }, async (req) => ({ id: req.user.id, username: req.user.name, admin: isAdmin(req.user.name) }));
+
+// ---------- поддержка и предложения ----------
+await registerFeedback(app, { db, auth });
 
 // ---------- настройки и сохранения ----------
 for (const [route, col] of [['settings', 'settings'], ['save', 'save']]) {

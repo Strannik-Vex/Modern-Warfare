@@ -205,13 +205,13 @@ function addE(o) { const e = mkE(o); S.ents.push(e); if (e.w && WP[e.w]) { e.mag
 Story.addE = addE;
 function bark(e, txt, t) { if (!e || e.dead) return; e.say = txt; e.sayT = t || 3; if (e.team === 'op' || e.team === 'cap' || e.team === 'cop') sub(e.name, txt, e.col) }
 Story.bark = bark;
-function sub(who, txt, col) { if (!S) return; S.subs.push({ who, txt, col: col || '#cfe', t: 4.5 }); if (S.subs.length > 4) S.subs.shift() }
+function sub(who, txt, col) { if (!S || (window.PREF && PREF.subs === 0)) return; S.subs.push({ who, txt, col: col || '#cfe', t: 4.5 }); if (S.subs.length > 4) S.subs.shift() }
 Story.sub = sub;
 function hurt(e, d, src, kind) {
   if (e === S.player && src && !e.dead) window.Hud?.hit(src);
-  if (e.dead || e.immortal) return; if (e.team === 'op' && e.armor) d *= .72; e.hp -= d; e.hit = .15; sfx('hit', e.x, e.y);
-  S.blood.push({ x: e.x + rr(-5, 5), y: e.y + rr(-5, 5), r: rr(2, 5), t: 30 }); if (S.blood.length > 160) S.blood.shift();
-  if (src && (kind === 'bullet' || kind === 'shot' || kind === 'blast') && e.team !== 'civ' || kind === 'shot') { const a = src ? Math.atan2(e.y - src.y, e.x - src.x) : rr(0, 6.28), n = Math.min(14, 4 + (d / 4 | 0)); for (let i = 0; i < n; i++) { const v = rr(60, 220), aa = a + rr(-.6, .6); S.parts.push({ x: e.x, y: e.y, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, t: rr(.25, .6), c: pick(['#6e0909', '#8c0e0e', '#a81414']), s: rr(1.5, 3.2) }) } S.blood.push({ x: e.x + Math.cos(a) * rr(10, 26), y: e.y + Math.sin(a) * rr(10, 26), r: rr(1.5, 3.5), t: 40 }) }
+  if (e.dead || e.immortal) return; if (e.team === 'op' && e.armor) d *= .72; if (e === S.player && window.PREF) d *= [.6, 1, 1.35, 1.8][PREF.diff] ?? 1; e.hp -= d; e.hit = .15; sfx('hit', e.x, e.y);
+  if (!window.Gore || Gore.lvl()) { S.blood.push({ x: e.x + rr(-5, 5), y: e.y + rr(-5, 5), r: rr(2, 5), t: 30 }); if (S.blood.length > 160) S.blood.shift() }
+  if (src && (kind === 'bullet' || kind === 'shot' || kind === 'blast') && e.team !== 'civ' || kind === 'shot') { const a = src ? Math.atan2(e.y - src.y, e.x - src.x) : rr(0, 6.28), n = Math.round(Math.min(14, 4 + (d / 4 | 0)) * (window.Gore ? Gore.lvl() : 1)); for (let i = 0; i < n; i++) { const v = rr(60, 220), aa = a + rr(-.6, .6); S.parts.push({ x: e.x, y: e.y, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, t: rr(.25, .6), c: pick(['#6e0909', '#8c0e0e', '#a81414']), s: rr(1.5, 3.2) }) } S.blood.push({ x: e.x + Math.cos(a) * rr(10, 26), y: e.y + Math.sin(a) * rr(10, 26), r: rr(1.5, 3.5), t: 40 }) }
   if (e === S.player) { S.hurtFx = .35; S.sinceHurt = 0 }
   if (e.team === 'op' && !e.bleed && d > (e === S.player ? 5 : 8) && rnd() < (e === S.player ? .4 : .25)) { e.bleed = 1; if (e === S.player) sub('Фантом', 'Кровотечение! H — перевязка.', '#f66') }
   if (src === S.player && e !== S.player && (e.team === 'op' || e.team === 'cap') && e.hp > 0) bark(e, pick(['Свои! Не стреляй!', 'Эй, это я!', 'Огонь по своим!']), 2);
@@ -228,7 +228,7 @@ function kill(e, src, kind) {
       else { sub('Отряд', e.name + ' тяжело ранен! Нужен медик или аптечка (E).', '#f66'); bark(e, pick(['А-а... я ранен!', 'Меня зацепило!', 'Нужен медик!']), 3) }
       return;
     }
-  } e.dead = 1; e.hp = 0; e.deadT = 0; (S.pools || (S.pools = [])).push({ x: e.x, y: e.y, r: 3, max: rr(11, 19), a: rr(0, 6) }); if (S.pools.length > 70) S.pools.shift();
+  } e.dead = 1; e.hp = 0; e.deadT = 0; if (!window.Gore || Gore.lvl()) (S.pools || (S.pools = [])).push({ x: e.x, y: e.y, r: 3, max: rr(11, 19), a: rr(0, 6) }); if (S.pools && S.pools.length > 70) S.pools.shift();
   if (e.disg && !e.revealed) { S.kills++; e.team = 'tr'; if (S.onKill) S.onKill(e, src) }
   else if (e.team === 'tr') {
     S.kills++; if (e.kind === 'bomber' && kind !== 'gas') { if (rnd() < .6) explode(e.x, e.y, 95, 70, e) } if (e.disg && !e.revealed) { }
@@ -266,7 +266,7 @@ function fireWeapon(e, aimA, isPlayer) {
   spread *= (Q.sight ? (e.moving ? 1.2 : .8) : 1) * (Q.grip ? .7 : 1) * (Q.laser ? .75 : 1); if (Q.grip) e.cd *= 1.15;
   const mx = e.x + Math.cos(aimA) * 22, my = e.y + Math.sin(aimA) * 22;
   for (let i = 0; i < w.pel; i++) {
-    const a = aimA + (rnd() - .5) * 2 * spread; const h = rayCast(mx, my, a, w.range, e.team, undefined, isPlayer);
+    const a = aimA + (rnd() - .5) * 2 * spread; const h = rayCast(mx, my, a, w.range, e.team, undefined, isPlayer && !(window.PREF && PREF.ff === 0));
     S.tracers.push({ x1: mx, y1: my, x2: h.x, y2: h.y, t: .06, c: e.team === 'tr' ? '#ffb070' : '#fff0b0' });
     if (h.ent) { const was = h.ent.dead; hurt(h.ent, w.dmg * (Q.sil ? .9 : 1) * (e.team === 'tr' ? S.diff : 1), e, 'bullet'); if (window.Gun && e === S.player && !was && h.ent.dead && h.ent.team === 'tr') Gun.pay(60) } else if (h.wall) { S.sparks.push({ x: h.x, y: h.y, t: .2 }) }
   }
@@ -562,7 +562,7 @@ let lightC = null, darkC = null, lctx = null, dctx = null;
 function render() {
   const c = g, w = cvW(), h = cvH(), z = S.z = clamp(h / 720, .85, 1.35) * 1.05; const pl = S.player;
   if (!lightC || lightC.width !== w || lightC.height !== h) { lightC = document.createElement('canvas'); darkC = document.createElement('canvas'); lightC.width = darkC.width = w; lightC.height = darkC.height = h; lctx = lightC.getContext('2d'); dctx = darkC.getContext('2d') }
-  const sx = (rnd() - .5) * Math.max(0, S.shake), sy = (rnd() - .5) * Math.max(0, S.shake);
+  const shk = window.PREF ? PREF.shake : 1, sx = (rnd() - .5) * Math.max(0, S.shake) * shk, sy = (rnd() - .5) * Math.max(0, S.shake) * shk;
   const vx = S.cam.x - w / 2 / z + sx / z, vy = S.cam.y - h / 2 / z + sy / z, vw = w / z, vh = h / z;
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#050608'; c.fillRect(0, 0, w, h);
   const T = [z, 0, 0, z, -vx * z, -vy * z];

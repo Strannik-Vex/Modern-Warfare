@@ -1,18 +1,20 @@
 // Кровь и ранения для роликов: брызги от попадания, раны на теле (с подтёками и синяками), лужи, следы на земле.
 (() => {
 'use strict';
+const lvl = () => window.PREF ? [0, .5, 1, 1.6][PREF.blood] ?? 1 : 1;
 const rnd = Math.random, R = (a, b) => a + rnd() * (b - a), COL = ['#4d0505', '#6e0909', '#8c0e0e', '#a81414', '#c01c1c'];
 function scene(o = {}) {
   const k = o.k || 1, px = !!o.pixel, sc = {
     t: 0, k, px, ground: o.ground ?? null, flat: o.flat || .3, parts: [], decals: [], W: {},
     // брызги: x,y — точка попадания, ang — направление, pw — сила, n — число капель
     spray(x, y, ang, pw = 1, n = 40, spread = .9) {
+      n = Math.round(n * lvl()); if (!n) return;
       for (let i = 0; i < n; i++) { const a = ang + R(-spread, spread), v = R(90, 520) * pw * (rnd() < .2 ? 1.6 : 1) * k; sc.parts.push({ x, y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - R(0, 120) * pw * k, r: Math.max(px ? 1 : .8, R(1, 3.6) * (.7 + pw * .4) * (px ? 1 : k)), life: R(.7, 1.8), c: COL[(rnd() * COL.length) | 0] }) }
       if (!px) for (let i = 0; i < 5; i++) { const a = ang + R(-.5, .5); sc.parts.push({ mist: 1, x, y, vx: Math.cos(a) * R(20, 90) * k, vy: Math.sin(a) * R(20, 90) * k, r: R(6, 14) * pw * k, life: .5, l0: .5 }) }
     },
     // рана на фигуре: key — имя фигуры, (lx,ly) — локальные координаты, r — размер
-    wound(key, lx, ly, r = 4) { (sc.W[key] || (sc.W[key] = [])).push({ x: lx, y: ly, r, t: sc.t, len: R(10, 26) }); return sc.W[key] },
-    pool(x, y, max) { sc.decals.push({ x, y, r: 0, max, pool: 1, a: R(-.2, .2) }) },
+    wound(key, lx, ly, r = 4) { if (!lvl()) return sc.W[key] || []; (sc.W[key] || (sc.W[key] = [])).push({ x: lx, y: ly, r, t: sc.t, len: R(10, 26) }); return sc.W[key] },
+    pool(x, y, max) { if (!lvl()) return; max *= Math.min(1.3, .5 + lvl() * .5); sc.decals.push({ x, y, r: 0, max, pool: 1, a: R(-.2, .2) }) },
     update(dt) {
       sc.t += dt; const g = 1100 * k;
       for (let i = sc.parts.length - 1; i >= 0; i--) { const p = sc.parts[i]; p.life -= dt;
@@ -44,5 +46,5 @@ function drawWounds(c, list, now, pixel) {
 }
 // ссадины/кровь на избитом бойце (локальные координаты soldier())
 const BAT = [{ x: -4, y: -77, r: 2.6, t: -9, len: 16 }, { x: 6, y: -65, r: 2, t: -9, len: 10 }, { x: -18, y: -48, r: 4.5, t: -9, len: 24 }, { x: 8, y: -30, r: 4, t: -9, len: 20 }, { x: -23, y: -30, r: 3, t: -9, len: 12 }];
-window.Gore = { scene, drawWounds, BAT };
+window.Gore = { scene, drawWounds, BAT, lvl };
 })();

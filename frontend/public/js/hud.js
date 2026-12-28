@@ -4,6 +4,7 @@
 const TAU = Math.PI * 2, cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:20;pointer-events:none';
 const g = cv.getContext('2d'); let hits = [], last = performance.now();
 const state = () => {
+  if (window.PREF && PREF.hud === 0) return null;
   if (window.Story?.active) { const S = Story.get(); return S && !S.menuOpen && !S.player.dead ? { p: S.player, top: 8 } : null }
   return typeof st !== 'undefined' && st === 'play' && !pan && P && !P.dead ? { p: P, top: 96 } : null;
 };

@@ -30,3 +30,13 @@ CREATE TABLE IF NOT EXISTS runs (
 );
 CREATE INDEX IF NOT EXISTS runs_score_idx ON runs (score DESC);
 CREATE INDEX IF NOT EXISTS runs_user_idx ON runs (user_id);
+
+-- поддержка и предложения игроков (то же создаётся сервером при старте для уже работающих баз)
+CREATE TABLE IF NOT EXISTS feedback (
+  id BIGSERIAL PRIMARY KEY, user_id INT REFERENCES users(id) ON DELETE SET NULL,
+  kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, contact TEXT,
+  status TEXT NOT NULL DEFAULT 'new', reply TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS feedback_votes (
+  feedback_id BIGINT NOT NULL REFERENCES feedback(id) ON DELETE CASCADE, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (feedback_id, user_id));
+CREATE INDEX IF NOT EXISTS feedback_created_idx ON feedback (created_at DESC);
