@@ -32,6 +32,7 @@ function carve(o, v, wx, wy, rad, power) {
   }
   if (out > 3) puff(wx, wy, 2, rad / 2);
 }
+const leak = o => { if (o.gas && o.vox.left < o.vox.nx * o.vox.ny * .75) { window.Gas?.cloud(o.x, o.y, o.gas); o.gas = 0 } };
 function solid(o, v, x, y, r) { // остались ли кубики в этой точке
   const s = v.size, ox = o.x - o.w / 2, oy = o.y - o.h / 2;
   for (let j = Math.max(0, (y - oy - r) / s | 0); j <= Math.min(v.ny - 1, (y - oy + r) / s | 0); j++) for (let i = Math.max(0, (x - ox - r) / s | 0); i <= Math.min(v.nx - 1, (x - ox + r) / s | 0); i++) if (v.hp[j * v.nx + i]) return true;
@@ -44,12 +45,14 @@ function cellProps(cx, cy) {
   const key = cx + ',' + cy; let list = props.get(key); if (list) return list; props.set(key, list = []);
   let h = (cx * 73856093 ^ cy * 19349663) >>> 0; const rand = () => (h = (h * 1664525 + 1013904223) >>> 0) / 4294967296;
   for (let n = rand() * 3 | 0; n > 0; n--) { const [mat, w, ht] = KINDS[rand() * KINDS.length | 0], x = cx * 256 + 30 + rand() * 196, y = cy * 256 + 30 + rand() * 196;
-    if (!blocked(x, y, Math.max(w, ht) / 2 + 8)) list.push({ x, y, w, h: ht, vox: makeVox(w, ht, 5, mat, () => true, null) }) }
+    if (!solidBase(x, y, Math.max(w, ht) / 2 + 8)) list.push({ t: 'r', prop: 1, r: Math.min(w, ht) / 2, x, y, w, h: ht, gas: w === 16 ? (rand() < .5 ? 'poison' : 'fire') : 0, vox: makeVox(w, ht, 5, mat, () => true, null) }) }
   return list;
 }
 const near = (x, y, f) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of cellProps((x >> 8) + i, (y >> 8) + j)) f(o) };
 const ZONES = [['ГОЛОВА', 2.6], ['ТОРС', 1], ['РУКА', .7], ['НОГА', .7]];
+const solidBase = blocked;
 window.Dmg = {
+  propAt(x, y, r) { let hit = 0; near(x, y, o => { if (!hit && o.vox.left && Math.abs(o.x - x) < o.w / 2 + r && Math.abs(o.y - y) < o.h / 2 + r && solid(o, o.vox, x, y, r)) hit = o }); return hit },
   shot(e, b) {
     const sp = Math.hypot(b.vx, b.vy) || 1, off = Math.abs((e.x - b.x) * b.vy - (e.y - b.y) * b.vx) / sp, r = rnd(); // ближе к краю силуэта — конечности
     const z = off > 6 ? (r < .5 ? 2 : 3) : r < .12 ? 0 : r < .68 ? 1 : r < .84 ? 2 : 3, dir = Math.atan2(b.vy, b.vx);
@@ -62,13 +65,14 @@ window.Dmg = {
   },
   wall(o, b) {
     debris(b.x, b.y, 2, colOf(o), 80, Math.atan2(-b.vy, -b.vx));
+    if (o.prop) { carve(o, o.vox, b.x, b.y, 4 + b.d * .3, b.d); leak(o); return }
     if (o.t === 'b' && o.hp > 0) { carve(o, wallVox(o), b.x, b.y, 4 + b.d * .25, b.d); o.hp -= b.d * .1; bhp.set(o.id, o.hp) }
   },
   blast(x, y, r, d = 100) {
     puff(x, y, 8, r / 4);
     const hit = (o, v) => { if (Math.hypot(Math.max(0, Math.abs(o.x - x) - o.w / 2), Math.max(0, Math.abs(o.y - y) - o.h / 2)) < r) carve(o, v, x, y, r * .75, d * .6) };
     ncs(x, y, r + 200, c => { for (const o of c.o) if (o.t === 'b' && o.hp > 0) hit(o, wallVox(o)) });
-    near(x, y, o => hit(o, o.vox));
+    near(x, y, o => { hit(o, o.vox); leak(o) }); window.Gas?.alarm(x, y, r * 3);
     for (const c of chunks) { const l = Math.hypot(c.x - x, c.y - y); if (l < r && l > 1) { c.vx += (c.x - x) / l * 200; c.vy += (c.y - y) / l * 200; c.vz += 100 } }
   }
 };
@@ -77,7 +81,7 @@ function sim(dt) {
     c.vz -= 420 * dt; c.z += c.vz * dt; const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt; c.x = nx; c.y = ny;
     if (c.z <= 0) { c.z = 0; c.vz = c.vz < -40 ? -c.vz * .35 : 0; c.vx *= .6; c.vy *= .6; if (Math.hypot(c.vx, c.vy) < 6 && !c.vz) c.vx = c.vy = 0 } }
   chunks = chunks.filter(c => c.t > 0);
-  dust = dust.filter(d => (d.t -= dt) > 0); for (const d of dust) { d.x += d.vx * dt; d.y += d.vy * dt; d.r += 14 * dt }
+  dust = dust.filter(d => (d.t -= dt) > 0); const w_ = window.Gas?.wind, wx = w_ ? Math.cos(w_.a) * w_.s : 0, wy = w_ ? Math.sin(w_.a) * w_.s : 0; for (const d of dust) { d.x += wx * dt; d.y += wy * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.r += 14 * dt }
   labels = labels.filter(l => (l.t -= dt) > 0);
 }
 // ранения: хромота замедляет, раненая рука мешает стрелять
@@ -103,7 +107,7 @@ window.Dmg.draw = function () {
   near(cam.x, cam.y, put);
   for (const c of chunks) { if (!seen(c.x, c.y)) continue; g.fillStyle = c.col; g.fillRect(sx(c.x), sy(c.y - c.z), c.s * Z, c.s * Z) }
   for (const d of dust) { if (!seen(d.x, d.y)) continue; g.globalAlpha = Math.min(.4, d.t * .25); g.fillStyle = '#b4a896'; g.beginPath(); g.arc(sx(d.x), sy(d.y), d.r * Z, 0, TAU); g.fill() }
-  g.globalAlpha = 1; g.font = 'bold 13px monospace'; g.textAlign = 'center'; g.fillStyle = '#ffd24a'; for (const l of labels) g.fillText(l.s, sx(l.x), sy(l.y) - 20 - (1 - l.t) * 20);
+  g.globalAlpha = 1; window.Gas?.draw(g, sx, sy, Z); g.font = 'bold 13px monospace'; g.textAlign = 'center'; g.fillStyle = '#ffd24a'; for (const l of labels) g.fillText(l.s, sx(l.x), sy(l.y) - 20 - (1 - l.t) * 20);
   g.restore();
 };
 const start = newGame; window.newGame = function (...a) { chunks = []; dust = []; labels = []; props.clear(); return start.apply(this, a) };
