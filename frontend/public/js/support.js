@@ -46,11 +46,16 @@ function render() {
   if (state.loading) pg.append(E('div', { class: 'mw-note' }, 'Загрузка…')); else if (!state.items.length) pg.append(E('div', { class: 'mw-note' }, 'Пока пусто — будьте первым!')); else state.items.forEach(f => pg.append(card(f)));
 }
 function open() {
+  // The game uses window.open for its own panels. Use a normal link instead.
+  const link = E('a', { href: 'https://t.me/mw_redmadfox_bot', target: '_blank', rel: 'noopener noreferrer' });
+  link.click();
+}
+function ideas() {
   close(); ov = E('div', { class: 'mw-ov' }, E('div', { class: 'mw-win' }, E('div', { class: 'mw-top' }, E('h2', {}, 'Поддержка и предложения'), E('button', { class: 'mw-x', onclick: close }, '✕')), E('div', { class: 'mw-body' }, E('div', { class: 'mw-tabs' }), E('div', { class: 'mw-pg' }))));
   for (const t of ['keydown', 'keyup']) ov.addEventListener(t, e => e.stopPropagation());
   document.body.append(ov); addEventListener('keydown', onKey, true); load();
 }
-window.Support = { open, close };
+window.Support = { open, ideas, close };
 // кнопка 💡 рядом с панелью аккаунта
-addEventListener('DOMContentLoaded', () => { const b = document.getElementById('mwf-bar'); if (b) { const x = E('button', { title: 'Предложения и поддержка', onclick: open }, '💡'); b.insertBefore(x, b.querySelector('#mwf-lb') || null) } });
+addEventListener('DOMContentLoaded', () => { const b = document.getElementById('mwf-bar'); if (b) { const x = E('button', { title: 'Поддержка в Telegram', onclick: open }, '💡'); b.insertBefore(x, b.querySelector('#mwf-lb') || null) } });
 })();

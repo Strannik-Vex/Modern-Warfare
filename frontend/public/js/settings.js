@@ -75,8 +75,8 @@ const TABS = {
       row('Импорт', 'Загрузить ранее сохранённый файл', E('button', { onclick: () => { const i = E('input', { type: 'file', accept: '.json', onchange: async () => { try { const o = JSON.parse(await i.files[0].text()); KEYS.forEach(k => typeof o[k] === 'string' && (localStorage[k] = o[k])); location.reload() } catch (e) { alert('Неверный файл') } } }); i.click() } }, 'Выбрать файл')),
       row('Сбросить сюжет и оружие', 'Настройки останутся', E('button', { onclick: () => { if (confirm('Удалить прогресс сюжета и купленное оружие?')) { localStorage.removeItem('mwfSave'); localStorage.removeItem('mwfGun'); location.reload() } } }, 'Сбросить')),
       row('Сбросить все настройки', '', E('button', { onclick: () => { if (confirm('Вернуть настройки по умолчанию?')) { Object.assign(PREF, DEF); persist(); apply(); open(tab) } } }, 'Вернуть по умолчанию'))) },
-  'Поддержка': box => box.append(head('Помогите улучшить игру'), E('div', { class: 'mw-note' }, 'Напишите, что добавить или исправить. Идеи других игроков можно поддержать голосом — самые популярные попадают в план.'),
-      E('button', { onclick: () => { close(); window.Support && Support.open() } }, '💡 Открыть предложения и поддержку'))
+  'Идеи игроков': box => box.append(head('Предложения игроков'),
+      E('button', { onclick: () => { close(); Support.ideas() } }, 'Открыть ленту и голосование'))
 };
 let ov, tab = 'Управление', back = null;
 function close() { if (ov) { ov.remove(); ov = null; removeEventListener('keydown', onKey, true) } }
@@ -85,6 +85,7 @@ function done() { close(); if (back) return back(); try { const stt = (0, eval)(
 function open(t, cb) {
   if (cb !== undefined) back = cb; if (t) tab = t; close();
   const pg = E('div', { class: 'mw-pg' }), tabs = E('div', { class: 'mw-tabs' }, Object.keys(TABS).map(n => E('button', { class: n === tab ? 'on' : '', onclick: () => open(n) }, n)));
+  tabs.append(E('button', { title: 'Открыть @mw_redmadfox_bot в Telegram', onclick: () => Support.open() }, 'Поддержка ↗'));
   ov = E('div', { class: 'mw-ov' }, E('div', { class: 'mw-win' }, E('div', { class: 'mw-top' }, E('h2', {}, 'Настройки'), E('button', { class: 'mw-x', onclick: done }, '✕')), E('div', { class: 'mw-body' }, tabs, pg)));
   for (const t of ['keydown', 'keyup']) ov.addEventListener(t, e => { if (!(() => { try { return (0, eval)('rebind') } catch (x) { return null } })()) e.stopPropagation() });
   document.body.append(ov); addEventListener('keydown', onKey, true); TABS[tab](pg);
