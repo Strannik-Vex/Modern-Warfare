@@ -11,9 +11,21 @@ run("newGame('scout');closeP();const sites=[...Rural.layout().values()], market=
 assert.ok(run('sites.length')>30);
 assert.ok(run('sites.every(s=>objects(s).some(o=>o.id===s.id)&&A.filter(e=>e.house===s.id).length===4)'));
 assert.ok(run('sites.slice(1).every(s=>A.some(e=>e.house===s.id&&e.k==="child"))'));
-assert.ok(run('sites.every(s=>!blocked(s.x,s.y+s.h/2,9))'));
+assert.ok(run('sites.every(s=>!blocked(s.x,s.y+s.bottom,9))'));
 assert.ok(run('A.filter(e=>e.house).every(e=>!blocked(e.x,e.y,9))'));
-run('mapP();closeP();go(market,-60,-23);interact()');
+assert.equal(run('new Set(sites.slice(1).map(s=>s.style)).size'),5);
+assert.ok(run('new Set(sites.slice(1).map(s=>s.w+"x"+s.h)).size')>=10);
+assert.ok(run('!Rural.inside(market,market.x+60,market.y+134)&&Rural.inside(market,market.x-110,market.y+134)'));
+assert.ok(run('sites.every(s=>s.walls.every(w=>blocked(s.x+w.x,s.y+w.y,1)))'));
+assert.ok(run('sites.every(s=>objects(s).filter(o=>o.home===s.id).every(o=>Rural.inside(s,o.x,o.y)&&!Rural.wall(s,o.x,o.y,5)))'));
+run('mapP()');
+// Click the far end of the label, the centre and the building symbol on the scaled map.
+for(const [x,y] of [[322,712],[366,714],[366,687]]){
+ run('mapClick({preventDefault(){},button:0,clientX:'+x+'*800/768,clientY:'+y+'*600/768})');
+ assert.ok(run('WPT.x===market.x&&WPT.y===market.y&&!blocked(WPT.x,WPT.y,9)'));
+}
+assert.ok(run('Rural.waypoint(.2,.4)===null'));
+run('closeP();go(market,-60,-23);interact()');
 assert.equal(run('pan'),'rural');assert.match(els.pn.innerHTML,/Яблоко/);
 run("Rural.act('plus','rice');Rural.act('plus','apple');Rural.act('pay','')");
 assert.equal(run('P.money'),500);assert.equal(run('P.food.rice'),undefined);

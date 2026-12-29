@@ -18,7 +18,7 @@ function makeVox(w, h, size, mat, keep, floor) {
   return v;
 }
 function wallVox(o) { // стены здания: два слоя кубиков, снизу дверь
-  if (!o.vox) { const mat = ['wood', 'brick', 'concrete'][Math.abs((o.x * 7 + o.y * 13) | 0) % 3]; o.vox = makeVox(o.w, o.h, 6, mat, (x, y) => (x < 12 || y < 12 || x > o.w - 12 || y > o.h - 12) && !(y > o.h / 2 && Math.abs(x - o.w / 2) < 24), '#4a4038') }
+  if (!o.vox) { const mat = ['wood', 'brick', 'concrete'][Math.abs((o.x * 7 + o.y * 13) | 0) % 3]; o.vox = makeVox(o.w, o.h, 6, mat, (x, y) => o.rural ? Rural.wall(o,o.x-o.w/2+x,o.y-o.h/2+y) : (x < 12 || y < 12 || x > o.w - 12 || y > o.h - 12) && !(y > o.h / 2 && Math.abs(x - o.w / 2) < 24), '#4a4038') }
   return o.vox;
 }
 // выбить кубики в радиусе: чем сильнее удар и слабее материал, тем больше дыра

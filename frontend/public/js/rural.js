@@ -3,18 +3,91 @@ window.Rural=(()=>{
 'use strict';
 let seed,plan;
 const names={bed:'Кровать',sink:'Раковина',stove:'Плита',fridge:'Холодильник',table:'Стол',chair:'Стул',shelf:'Шкаф',counter:'Продукты',till:'Касса'};
+// Local outlines are clockwise. The same edges define roofs, interior, collision and damage.
+function shape(cx,cy,shop){
+ const random=rng(SEC^Math.imul(cx+1,7321)^Math.imul(cy+1,18059));
+ const style=shop?5:(cx+2*cy+Math.floor(random()*5))%5;
+ const w=shop?180:120+Math.floor(random()*5)*6,h=shop?168:96+Math.floor(random()*4)*6;
+ const side=style===1||style===2? w+42:w;
+ const top=style===3||style===4?h+48:h;
+ const bottom=shop?102:h;
+ let points;
+ switch(style){
+ case 1:points=[[-side,-h],[w,-h],[w,h],[-w,h],[-w,6],[-side,6]];break;
+ case 2:points=[[-w,-h],[w,-h],[w,-30],[side,-30],[side,48],[w,48],[w,h],[-w,h]];break;
+ case 3:points=[[-w,-h],[-60,-h],[-60,-top],[60,-top],[60,-h],[w,-h],[w,h],[-w,h]];break;
+ case 4:points=[[-w,-top],[-48,-top],[-48,-h],[48,-h],[48,-top],[w,-top],[w,h],[-w,h]];break;
+ case 5:points=[[-w,-h],[w,-h],[w,bottom],[-66,bottom],[-66,h],[-w,h]];break;
+ default:points=[[-w,-h],[w,-h],[w,h],[-w,h]];
+ }
+ const walls=[];
+ function edge(x,y,X,Y){
+  const dx=6*Math.sign(y-Y),dy=6*Math.sign(X-x);
+  walls.push({x:(x+X)/2+dx,y:(y+Y)/2+dy,hw:Math.abs(X-x)/2+Math.abs(dx),hh:Math.abs(Y-y)/2+Math.abs(dy)});
+ }
+ points.forEach(([x,y],i)=>{
+  const [X,Y]=points[(i+1)%points.length];
+  if(y===bottom&&Y===bottom&&x>0&&X<0){edge(x,y,24,y);edge(-24,y,X,Y)}
+  else edge(x,y,X,Y);
+ });
+ return {w:side*2,h:top*2,points,walls,bottom,style};
+}
+function wall(o,x,y,r=0){
+ const dx=x-o.x,dy=y-o.y;
+ if(Math.abs(dx)>o.w/2+r||Math.abs(dy)>o.h/2+r)return false;
+ return o.walls.some(v=>Math.abs(dx-v.x)<v.hw+r&&Math.abs(dy-v.y)<v.hh+r);
+}
+function inside(o,x,y){
+ x-=o.x;y-=o.y;
+ if(Math.abs(x)>=o.w/2||Math.abs(y)>=o.h/2)return false;
+ let hit=false;
+ for(let i=0,j=o.points.length-1;i<o.points.length;j=i++){
+  const [a,b]=o.points[i],[,d]=o.points[j];
+  if((b>y)!==(d>y)&&x<a)hit=!hit;
+ }
+ return hit;
+}
+function building(o){
+ g.save();g.translate(o.x,o.y);
+ const path=()=>{g.beginPath();for(const [x,y] of o.points)g.lineTo(x,y);g.closePath()};
+ const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+ const indoor=P.inb===o,roof=o.shop?'#426c64':['#a36650','#8b6f5b','#747b65','#94704b','#657a81'][o.style];
+ if(!indoor){g.save();g.translate(6,8);path();g.fillStyle='#15191765';g.fill();g.restore()}
+ g.save();path();g.clip();
+ box(-o.w/2,-o.h/2,o.w,o.h,indoor?(o.shop?'#514f42':'#493a2b'):roof);
+ if(indoor){
+  for(let x=-o.w/2;x<o.w/2;x+=18)box(x,-o.h/2,1,o.h,'#19161255');
+  if(o.shop)for(let y=-o.h/2;y<o.h/2;y+=18)box(-o.w/2,y,o.w,1,'#19161255');
+ }else{
+  for(let y=-o.h/2;y<o.h/2;y+=12){box(-o.w/2,y,o.w,2,'#10191730');box(-o.w/2,y+2,o.w,1,'#ffffff14')}
+  box(-o.w/2,-o.h/2,o.w/2,o.h,'#13191124');
+  box(-3,-o.h/2,6,o.h,'#252b265e');
+  if(o.shop){
+   for(const x of [-125,60]){box(x,-132,64,48,'#253d37');box(x+3,-129,58,42,'#849c93');for(let i=0;i<6;i++)box(x+9,-124+i*6,46,3,'#405b54')}
+   for(let i=0;i<3;i++)box(-160,119+i*10,72,5,'#98baaa');
+  }else{
+   box(42,-65,27,25,'#2c2927');box(45,-62,21,19,'#706456');box(48,-59,15,13,'#272622');
+  }
+ }
+ path();g.lineWidth=7;g.strokeStyle='#1e211e88';g.stroke();g.restore();
+ if(!indoor){
+  if(o.shop)storefront(o);
+  else{box(-24,o.bottom-12,48,12,'#211d1a');g.fillStyle='#ffebac';g.font='bold 10px Consolas';g.textAlign='center';g.fillText('ВХОД',0,o.bottom+12)}
+ }
+ g.restore();
+}
 function layout(){
  if(seed===SEC)return plan;
  seed=SEC;plan=new Map();
  const add=(cx,cy,shop=false)=>{
-  const x=cx*CS+256,y=cy*CS+244;
+  const x=cx*CS+(shop?226:256),y=cy*CS+244;
   if(!shop){
    const tx=x/T,ty=y/T;
    if(Math.abs(tx-192)<9||Math.abs(ty-192)<9||Math.abs(tx-112)<16||
     Object.values(POI).some(([a,b,r])=>Math.hypot(tx-a,ty-b)<r+28)||
     Math.hypot(x-LABX,y-LABY)<1100||Math.hypot(x-BOSSX,y-BOSSY)<800)return false;
   }
-  plan.set(cx+','+cy,{x,y,w:shop?320:228,h:shop?226:186,shop,id:(shop?'market':'home')+cx+'_'+cy});
+  plan.set(cx+','+cy,{x,y,...shape(cx,cy,shop),shop,id:(shop?'market':'home')+cx+'_'+cy});
   return true;
  };
  add(11,21,true);
@@ -92,13 +165,60 @@ function draw(o){
  if(o.hp<o.mhp){box(0,-5,w,3,'#522f27');box(0,-5,w*o.hp/o.mhp,3,'#abca79')}
  g.restore();
 }
+// Both the map artwork and the click target use the same canvas coordinates.
+function marketPin(p,k){
+ const x=p.x*k,y=p.y*k;
+ return {x,y,left:x-47,top:y+16,w:94,h:20,r:13};
+}
+function waypoint(fx,fy){
+ const p=layout().get('11,21'),pin=marketPin(p,2/T);
+ const x=fx*WT*2,y=fy*WT*2;
+ const label=x>=pin.left&&x<=pin.left+pin.w&&y>=pin.top&&y<=pin.top+pin.h;
+ return label||Math.hypot(x-pin.x,y-pin.y)<=pin.r+2?{x:p.x,y:p.y}:null;
+}
 function map(x,k){
- x.save();for(const p of layout().values()){
+ x.save();
+ for(const p of layout().values()){
   const a=Math.round(p.x*k),b=Math.round(p.y*k);
-  x.fillStyle='#242b25';x.fillRect(a-6,b-5,12,11);x.fillStyle=p.shop?'#75edb4':'#ffe0a4';
+  if(p.shop){
+   const pin=marketPin(p,k),gone=(bhp.get(p.id)??1)<=0;
+   const color=gone?'#dfb191':'#91f3c2';
+   x.beginPath();x.arc(pin.x,pin.y,pin.r,0,Math.PI*2);
+   x.fillStyle='#132923';x.fill();x.lineWidth=2.5;x.strokeStyle=color;x.stroke();
+   x.fillRect(pin.left,pin.top,pin.w,pin.h);
+   x.fillStyle=color;x.font='bold 17px Consolas';x.textAlign='center';x.textBaseline='middle';
+   x.fillText('$',pin.x,pin.y);
+   x.font='bold 13px Consolas';x.textAlign='center';x.textBaseline='middle';
+   x.fillText(gone?'РАЗРУШЕН':'ПРОДУКТЫ',pin.left+pin.w/2,pin.top+pin.h/2);
+   continue;
+  }
+  x.fillStyle='#242b25';x.fillRect(a-6,b-5,12,11);x.fillStyle='#ffe0a4';
   x.fillRect(a-4,b-2,8,6);x.fillRect(a-3,b-4,6,2);x.fillRect(a-1,b-6,2,2);x.fillStyle='#392e27';x.fillRect(a-1,b+1,2,3);
-  if(p.shop){x.fillStyle='#132923';x.fillRect(a-89,b+10,94,19);x.fillStyle='#91f3c2';x.font='bold 13px Consolas';x.textAlign='center';x.fillText('ПРОДУКТЫ',a-42,b+20)}
- }x.restore();
+ }
+ x.restore();
+}
+function storefront(o){
+ g.save();g.translate(0,o.bottom);
+ const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+ const cream='#ffefbc',green='#298465',dark='#113832';
+ for(const left of [-137,42]){
+  box(left,-49,95,37,dark);box(left+3,-46,89,30,'#729c99');
+  for(let i=0;i<3;i++){
+   box(left+5+i*30,-45,5,23,'#9abbb1');box(left+30+i*30,-46,3,30,dark);
+   box(left+8+i*30,-25,16,7,['#d39753','#d9ce91','#97b45b'][i]);
+  }
+ }
+ box(-142,-69,284,22,dark);
+ for(let i=0;i<20;i++){
+  box(-140+i*14,-68,14,15,i%2?cream:green);
+  box(-140+i*14,-53,14,4,i%2?'#c8b785':'#20624c');
+ }
+ box(-90,-108,180,40,dark);box(-87,-105,174,34,cream);box(-85,-103,170,30,dark);
+ g.textAlign='center';g.fillStyle=cream;g.font='bold 23px Consolas,monospace';g.fillText('ПРОДУКТЫ',0,-80);
+ box(-25,-46,50,45,'#14241e');box(-22,-44,4,42,green);box(18,-44,4,42,green);
+ box(-22,3,44,19,dark);g.font='bold 13px Consolas,monospace';g.fillStyle=cream;g.fillText('ВХОД',0,17);
+ for(let i=0;i<5;i++)box(-2-i*2,25+i*2,4+i*4,2,cream);
+ g.restore();
 }
 const food={
  apple:['Яблоко',12,3,12],bread:['Хлеб',18,4,20],cheese:['Сыр',28,8,25],
@@ -186,5 +306,5 @@ function act(a,k){
  show(msg);
 }
 function reserved(x,y){const p=layout().get(Math.floor(x/CS)+","+Math.floor(y/CS));return p&&Math.abs(x-p.x)<p.w/2+36&&Math.abs(y-p.y)<p.h/2+50}
-return {reserved,generate,layout,walk,hurtBlock,draw,map,hint,show,inventory,act,target};
+return {waypoint,building,inside,wall,reserved,generate,layout,walk,hurtBlock,draw,map,hint,show,inventory,act,target};
 })();
