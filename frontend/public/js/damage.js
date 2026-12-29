@@ -46,7 +46,7 @@ function cellProps(cx, cy) {
   const key = cx + ',' + cy; let list = props.get(key); if (list) return list; props.set(key, list = []);
   let h = (cx * 73856093 ^ cy * 19349663) >>> 0; const rand = () => (h = (h * 1664525 + 1013904223) >>> 0) / 4294967296;
   for (let n = rand() * 3 | 0; n > 0; n--) { const [mat, w, ht] = KINDS[rand() * KINDS.length | 0], x = cx * 256 + 30 + rand() * 196, y = cy * 256 + 30 + rand() * 196;
-    if (!solidBase(x, y, Math.max(w, ht) / 2 + 8)) list.push({ t: 'r', prop: 1, r: Math.min(w, ht) / 2, x, y, w, h: ht, gas: w === 16 ? (rand() < .5 ? 'poison' : 'fire') : 0, vox: makeVox(w, ht, 5, mat, () => true, null) }) }
+    if (!window.Rural?.reserved(x,y) && !solidBase(x, y, Math.max(w, ht) / 2 + 8)) list.push({ t: 'r', prop: 1, r: Math.min(w, ht) / 2, x, y, w, h: ht, gas: w === 16 ? (rand() < .5 ? 'poison' : 'fire') : 0, vox: makeVox(w, ht, 5, mat, () => true, null) }) }
   return list;
 }
 const near = (x, y, f) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of cellProps((x >> 8) + i, (y >> 8) + j)) f(o) };
@@ -66,6 +66,7 @@ window.Dmg = {
     hurt(e, d, b.o);
   },
   wall(o, b) {
+    if(o.t==='fixture'){Rural.hurtBlock(o,b.d);return}
     debris(b.x, b.y, 2, colOf(o), 80, Math.atan2(-b.vy, -b.vx));
     if (o.prop) { carve(o, o.vox, b.x, b.y, 4 + b.d * .3, b.d); leak(o); return }
     if (o.t === 'b' && o.hp > 0) { carve(o, wallVox(o), b.x, b.y, 4 + b.d * .25, b.d); }
@@ -73,7 +74,7 @@ window.Dmg = {
   blast(x, y, r, d = 100) {
     puff(x, y, 8, r / 4);
     const hit = (o, v) => { if (Math.hypot(Math.max(0, Math.abs(o.x - x) - o.w / 2), Math.max(0, Math.abs(o.y - y) - o.h / 2)) < r) carve(o, v, x, y, r * .75, d * .6) };
-    ncs(x, y, r + 200, c => { for (const o of c.o) if (o.t === 'b' && o.hp > 0) hit(o, wallVox(o)) });
+    ncs(x, y, r + 200, c => { for (const o of c.o) if (o.t === 'b' && o.hp > 0) hit(o, wallVox(o)); else if(o.t==='fixture'&&o.hp>0){const gap=Math.hypot(Math.max(0,Math.abs(o.x-x)-o.w/2),Math.max(0,Math.abs(o.y-y)-o.h/2));if(gap<r)Rural.hurtBlock(o,d*(1-gap/r))} });
     near(x, y, o => { hit(o, o.vox); leak(o) }); window.World?.blast(x, y, r, d); window.Gas?.alarm(x, y, r * 3);
     for (const c of chunks) { const l = Math.hypot(c.x - x, c.y - y); if (l < r && l > 1) { c.vx += (c.x - x) / l * 200; c.vy += (c.y - y) / l * 200; c.vz += 100 } }
   }
