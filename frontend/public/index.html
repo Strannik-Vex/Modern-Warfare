@@ -50,15 +50,26 @@ try{const o=JSON.parse(localStorage.mwfS||'{}');Object.assign(S,o.S);Object.assi
 const saveS=()=>localStorage.mwfS=JSON.stringify({S,KB,PR:window.PREF});
 const keys={},md={l:0,r:0,f:0},ms={x:0,y:0};let rebind=null;
 let AC=null,NB=null;
+const shotSamples=new Map();
+async function loadShot(key,file){
+ try{
+  const response=await fetch('/audio/'+file);
+  if(response.ok)shotSamples.set(key,await AC.decodeAudioData(await response.arrayBuffer()));
+ }catch{} // Keep the quieter synthesized fallback when offline.
+}
 function snd(k,x,y){if(!AC)return;try{const d=x==null?0:Math.hypot(x-P.x,y-P.y),v=cl(1-d/1000,0,1);if(v<=.02)return;const t=AC.currentTime,gn=AC.createGain();gn.connect(AC.destination);
+ const sample=shotSamples.get(k);
+ if(sample){const src=AC.createBufferSource();src.buffer=sample;src.connect(gn);gn.gain.value=v*.48;src.start(t);return}
  if(k=='beep'){const o=AC.createOscillator();o.type='square';o.frequency.value=700+R()*500;o.connect(gn);gn.gain.setValueAtTime(.04,t);gn.gain.exponentialRampToValueAtTime(.001,t+.07);o.start(t);o.stop(t+.08);return}
  const s=AC.createBufferSource();s.buffer=NB;const f=AC.createBiquadFilter();s.connect(f);f.connect(gn);
- const ex=k=='boom';f.type=ex?'lowpass':'bandpass';f.frequency.value=ex?260:1400;gn.gain.setValueAtTime(v*(ex?.9:.25),t);gn.gain.exponentialRampToValueAtTime(.001,t+(ex?1:.12));s.start(t,R());s.stop(t+(ex?1:.14))}catch(e){}}
-function initA(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();NB=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1;
+ const ex=k=='boom';f.type=ex?'lowpass':'bandpass';f.frequency.value=ex?260:1400;gn.gain.setValueAtTime(v*(ex?.9:(k==='srs'||k==='ssitp')?.075:.25),t);gn.gain.exponentialRampToValueAtTime(.001,t+(ex?1:.12));s.start(t,R());s.stop(t+(ex?1:.14))}catch(e){}}
+function initA(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();loadShot('srs','silenced-rifle-shot.mp3');loadShot('ssitp','silent-shot-in-the-pillow.mp3');NB=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1;
  const s=AC.createBufferSource();s.buffer=NB;s.loop=true;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=500;const gn=AC.createGain();gn.gain.value=.03;s.connect(f);f.connect(gn);gn.connect(AC.destination);s.start()}catch(e){}}
 // ================= ДАННЫЕ =================
 const T=32,CH=16,CS=T*CH,WT=384,WP_=WT*T;
 const WPN={
+ srs:{n:'SRS · винтовка с глушителем',sound:'srs',rate:.21,dmg:26,sp:.021,rng:670,mag:20,spd:1050,len:33,col:'#394437',pel:1,auto:1},
+ ssitp:{n:'SSITP · пистолет с глушителем',sound:'ssitp',rate:.32,dmg:19,sp:.04,rng:355,mag:15,spd:715,len:19,col:'#44484b',pel:1,auto:0},
  ar:{n:'АК-12',rate:.1,dmg:18,sp:.035,rng:560,mag:30,spd:950,len:24,col:'#2b2b2b',pel:1,auto:1},
  smg:{n:'ПП-19',rate:.07,dmg:12,sp:.06,rng:360,mag:40,spd:800,len:16,col:'#333',pel:1,auto:1},
  pst:{n:'ПМ',rate:.3,dmg:14,sp:.05,rng:280,mag:12,spd:700,len:9,col:'#444',pel:1,auto:0},
@@ -283,7 +294,7 @@ function qprog(id,n=1){for(const q of QL)if(q.id==id&&q.got<q.need){q.got+=n;if(
 // ================= ЭФФЕКТЫ И БОЙ =================
 function part(x,y,vx,vy,l,c,s){if(!S.part||PT.length>GF[S.gfx].p)return;PT.push({x,y,vx,vy,l,m:l,c,s})}
 function bullet(x,y,a,w,t,o){if(window.MWFNet&&(t=='p'||t=='e'))MWFNet.shot(x,y,a,w,t);if(wallAhead(x,y,a)){part(x+Math.cos(a)*10,y+Math.sin(a)*10,0,0,.1,'#b9a97a',3);return}for(let i=0;i<w.pel;i++){const an=a+(R()-.5)*2*w.sp;BL.push({x:x+Math.cos(an)*18,y:y+Math.sin(an)*18,vx:Math.cos(an)*w.spd,vy:Math.sin(an)*w.spd,l:w.rng/w.spd,d:w.dmg,t,o})}
- part(x+Math.cos(a)*24,y+Math.sin(a)*24,0,0,.06,'#ffd05a',7);snd('shot',x,y);shot={x,y,t:bt,team:t}}
+ part(x+Math.cos(a)*24,y+Math.sin(a)*24,0,0,.06,'#ffd05a',7);snd(w.sound||'shot',x,y);shot={x,y,t:bt,team:t}}
 function hurt(e,d,src){if(e==P&&src)window.Hud?.hit(src);if(e.st=='d')return;if(e==P&&GODM)return;if(e.ghost){window.MWFNet?.hit(e,d);e.hit=.15;scream(e);if(d>4)blood(e.x+rr(-6,6),e.y+rr(-6,6),rr(2,4.5));part(e.x,e.y,rr(-40,40),rr(-40,40),.4,'#8a1a1a',3);return}e.hit=.15;if(e==P&&tile(P.x/T|0,P.y/T|0)==4)d*=.45;e.hp-=d;if(e!=P&&d>=2)scream(e);if(d>4)blood(e.x+rr(-6,6),e.y+rr(-6,6),rr(2,4.5));if(e.hp<=0)blood(e.x,e.y,rr(9,14));part(e.x,e.y,rr(-40,40),rr(-40,40),.4,'#8a1a1a',3);
  if(e==P){if(d>5&&R()<.4)P.bl=1;shake=6;if(e.hp<=0&&!P.dead)die()}else if(e.hp<=0){if(((e.t!='e'&&R()<.8)||(e.t=='e'&&!e.veh&&!e.off&&!e.boss&&R()<.6))&&e.st!='w'){e.hp=12;e.st='w';e.woundBy=src===P?'p':src==='p'||src==='n'?src:null;e.bl=1;scream(e,0,1);if(e.t!='e')note((e.t=='a'?e.call:'Гражданский')+' ранен!');else{e.dragBy=null;say(e,pick(['Я ранен!','Меня зацепило!','Помогите!']))}}else{e.st='d';e.dT=bt;e.clean=e.t!='a'&&R()<.7;if(e.t=='e'){cnt.kill++;qprog('kill');{const m=e.boss?5000:e.off?1000:e.raid?90:60;if(e.boss){LAB.dead=1;note('★ Монстр повержен! Ночь отступает (+$5000)')}if(e.off)note('★ Вражеский офицер ликвидирован: +$1000');if(src==='n'&&e.lastBy&&window.MWFNet?.reward(e.lastBy,m,e)){}else{P.money+=m;P.mf=(P.mf||0)+m;P.mfT=2.5}}if(src==P||src=='p'){P.kills++;window.Bounty&&Bounty.kill(e)}if(R()<.22)chunk(Math.floor(e.x/CS),Math.floor(e.y/CS)).o.push({t:'l',x:e.x,y:e.y,k:pick(['ammo','med','gren','cash','cash']),n:1})}else{note((e.t=='a'?e.call:'Гражданский')+' погиб');if(e.t=='c')rep-=3;else A.forEach(o=>{if(o.t=='a')o.mood=Math.max(0,o.mood-8)})}
   if(e.id)spawnDead.add(e.id)}}}
@@ -579,7 +590,7 @@ const SHI=[['Транспорт',[veh('Внедорожник',400,'jeep'),veh('
  ['Снабжение',[['Аптечка',60,()=>P.med++],['Боеприпасы (комплект)',90,()=>{for(const w of P.w)P.res[w]+=WPN[w].mag*2}],['Граната',70,()=>P.gr.frag++],['Дымовая граната',40,()=>P.gr.smoke++],['Вода',30,()=>P.water++],['ПНВ — прибор ночного видения (клавиша N)',350,()=>{if(P.hasNV){P.money+=350;return note('ПНВ уже куплен')}P.hasNV=1;P.nvOn=0;note('ПНВ куплен: N — включить ночью')}],['Рация — вызов подмоги (клавиша P)',250,()=>{if(P.hasRadio){P.money+=250;return note('Рация уже есть')}P.hasRadio=1;note('Рация куплена: P — вызвать подмогу')}],['Топливо (технике рядом)',100,()=>{for(const v of V)if(dist(v,P)<500)v.fuel=100}]]]];
 let curShop=null;
 function shop(s){curShop=s;pan='shop';P.stock=P.stock||{tur:0,mine:0};P.stock.fpv=P.stock.fpv|0;P.stock.fpvn=P.stock.fpvn|0;P.stock.fpvr=P.stock.fpvr|0;P.stock.jam=P.stock.jam|0;open(`<h2>АВТОМАТ СНАБЖЕНИЯ</h2><div style="color:#e6d36a">Баланс: $${Math.round(P.money)} · турели: ${P.stock.tur} · мины: ${P.stock.mine} · FPV: ${P.stock.fpv} · FPV-ночн: ${P.stock.fpvn} · разведка: ${P.stock.fpvr} · защита: ${P.stock.jam}${P.hasNV?' · ПНВ ✔':''}</div>${SHI.map((c,i)=>`<b class="s">${c[0]}</b><br>${c[1].map((it,j)=>`<button ${P.money<it[1]?'disabled style="opacity:.4"':''} onclick="buy(${i},${j})">${it[0]} — $${it[1]}</button>`).join('')}<br>`).join('')}<br><button onclick="closeP()">Закрыть</button>`)}
-function buyW(id){const p=P,w=WPN[id];if(p.w.includes(id)){p.res[id]+=w.mag*3;p.money+=Math.max(0,WCOST[id]-60);return note(w.n+': +3 магазина')}
+function buyW(id){if(!WSHOP.includes(id))return;const p=P,w=WPN[id];if(p.w.includes(id)){p.res[id]+=w.mag*3;p.money+=Math.max(0,WCOST[id]-60);return note(w.n+': +3 магазина')}
  if(p.w.length>=4){p.w[p.cur]=id}else p.w.push(id);p.mag[id]=w.mag;p.res[id]=w.mag*4;p.cur=p.w.indexOf(id);p.rl=0;note(w.n+' куплен (Q — смена оружия, максимум 4)')}
 function buy(i,j){const it=SHI[i][1][j];if(P.money<it[1])return note('Недостаточно денег');P.money-=it[1];it[2](curShop);snd('beep');shop(curShop)}
 function raid(n0){if(NETG)return;if(A.filter(e=>e.raid&&e.st=='').length>28)return;const n=n0||Math.min(12,6+(wv.n>>2)),dd=k=>Math.hypot(POI[k][0]*T-P.x,POI[k][1]*T-P.y),pts=CAPK.filter(k=>OWN[k]=='e').sort((a,b)=>dd(a)-dd(b));if(!pts.length)return note('Все вражеские точки захвачены — волн больше нет');const k=pts[Math.min(pts.length-1,R()*2|0)],p=POI[k];
@@ -743,6 +754,12 @@ function man(e,pl){if(e.job&&!pl&&e.st==''&&!e.gone)jobTag(e);const K=pl?P.spec:
  g.fillStyle=col;g.beginPath();g.ellipse(0,0,6.5,11,0,0,6.3);g.fill();g.fillStyle='rgba(0,0,0,.22)';for(let i=0;i<5;i++){g.beginPath();g.ellipse(hash(u,i,5)*8-4,hash(u,i,6)*14-7,2.5,2,i,0,6.3);g.fill()}
  g.fillStyle=dk;rrc(-4,-8,10,16,2);g.fillStyle='#4a4a3a';for(let i=0;i<3;i++)g.fillRect(4,-6+i*4.2,2.5,3);g.fillStyle='rgba(255,255,255,.1)';g.fillRect(4,-7,3,14);g.fillStyle=en?'#5a2a26':'#2c4a2e';g.fillRect(-1,-9.5,2.4,4);g.fillRect(-1,5.5,2.4,4);g.fillStyle='#222';g.fillRect(-6,-5,3,3);g.fillRect(-6,2,3,3);g.fillStyle='rgba(255,255,255,.08)';g.fillRect(-3,-7,1.5,14);
  g.fillStyle=w.col;g.fillRect(4+rec,3,w.len,3);g.fillRect(4+rec,2,6,5);g.strokeStyle='#8a8a7a';g.lineWidth=.7;g.strokeRect(4+rec,3,w.len,3);g.strokeRect(4+rec,2,6,5);
+ if(w.sound){
+  const tip=4+rec+w.len;
+  g.fillStyle='#111619';g.fillRect(tip-9,2,10,5);g.fillRect(tip-10,3,2,3);
+  g.fillStyle='#62696a';g.fillRect(tip-8,2,7,1);
+  if(w===WPN.srs){g.fillStyle='#13191b';g.fillRect(10+rec,-1,9,4);g.fillRect(12+rec,6,4,6)}
+ }
  if(w==WPN.snp){g.fillStyle='#111';g.fillRect(10+rec,0,9,3)}if(w==WPN.mg){g.fillRect(w.len+rec-2,6,2,6);g.fillRect(w.len+rec-2,-1,2,3)}if(w==WPN.sg){g.fillStyle='#6a4a28';g.fillRect(12+rec,6,9,3)}if(w==WPN.ar||w==WPN.smg){g.fillStyle='#111';g.fillRect(10+rec,5,3,6)}
  if(e.fl>0||(pl&&P.fl>0)){g.fillStyle='#ffd05a';g.beginPath();g.moveTo(w.len+4,4);g.lineTo(w.len+16,0);g.lineTo(w.len+16,8);g.fill()}
  g.strokeStyle=col;g.lineCap='round';g.lineWidth=3.4;g.beginPath();g.moveTo(1,-8);g.lineTo(5+w.len*.5+rec,4);g.moveTo(1,8);g.lineTo(7+rec,4.5);g.stroke();

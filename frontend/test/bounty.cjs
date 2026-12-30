@@ -51,6 +51,20 @@ for(const bleed of [false,true]){
  assert.equal(run('P.kills'),1);
  assert.equal(run('P.bounty'),10);
 }
+let previous;
+for(let level=1;level<=45;level++){
+ const price=level*50;
+ run("A=[];Bounty.reset();P.bounty="+price+";Bounty.tick(.05)");
+ const gear=JSON.parse(run("JSON.stringify(Bounty.alive().filter(e=>!e.nest).map(e=>e.w))"));
+ assert.equal(gear.length,Math.min(40,level+1));
+ assert.equal(run("Bounty.size("+(price+49)+")"),gear.length);
+ assert.notDeepEqual(gear,previous);
+ assert.ok(gear.includes('ssitp'));
+ if(level>=2)assert.ok(gear.includes('srs'));
+ previous=gear;
+}
+run("buyW('srs');buyW('ssitp')");
+assert.ok(run("['srs','ssitp'].every(w=>!WSHOP.includes(w)&&!P.w.includes(w))"));
 const rows=[];
 for(const b of [150,700,1500,3200,9000]){
  run(`A=A.filter(o=>o.job);Bounty.mines.length=0;Bounty.nests.length=0;Bounty.teams.length=0;P.bounty=${b};Bounty.next=0;Bounty.spawn()`);
@@ -58,7 +72,7 @@ for(const b of [150,700,1500,3200,9000]){
 }
 console.log(JSON.stringify(rows));
 assert.ok(rows.every((r,i)=>i==0||r.n>=rows[i-1].n&&r.tier>=rows[i-1].tier&&r.hp>=rows[i-1].hp),'strength grows with bounty');
-assert.equal(rows[4].n,20,'cap of 20 soldiers');assert.ok(rows[0].n<rows[4].n&&rows[0].nests==0&&rows[4].nests>=3&&rows[4].mines>=6);
+assert.equal(rows[4].n,40,'cap of 40 soldiers');assert.ok(rows[0].n<rows[4].n&&rows[0].nests==0&&rows[4].nests>=3&&rows[4].mines>=6);
 assert.ok(rows[3].inHome>=1,'mercs wait inside a house');
 // mercs have better kit
 assert.ok(run("A.filter(e=>e.merc&&!e.nest).some(e=>['scr','rpk','vss'].includes(e.w))"));
@@ -77,4 +91,4 @@ for(const [money,price,left] of [[500,401,99],[50,400,0],[400,400,0],[0,400,0],[
  assert.equal(run('P.bounty'),Math.floor(price/2));
  assert.ok(run('pn.innerHTML').includes('−$'+(money-left)));
 }
-console.log('BOUNTY PASS: +10/+100/+50 per player kill, mercenary squads up to 20 scale with bounty, house ambush, mines, nests');
+console.log('BOUNTY PASS: +10/+100/+50 per player kill, mercenary squads up to 40 scale with bounty, house ambush, mines, nests');

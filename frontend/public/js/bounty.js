@@ -1,11 +1,12 @@
 // Награда за голову игрока и вражеские наёмники ЧВК («Захват точек»).
 // Каждое убийство игроком поднимает цену: боец +$10, офицер +$100, техника +$50, наёмник +$25.
-// Чем выше цена, тем больше (до 20) и лучше вооружены наёмники: умеют засады в домах, ставят мины и пулемётные гнёзда.
+// Чем выше цена, тем больше (до 40) и лучше вооружены наёмники: умеют засады в домах, ставят мины и пулемётные гнёзда.
 (() => {
 'use strict';
-const MAX = 20, B = window.Bounty = { PRICE: { man: 10, off: 100, veh: 50, merc: 25 }, teams: [], mines: [], nests: [], next: 0, min: 50 };
+const MAX = 40, B = window.Bounty = { PRICE: { man: 10, off: 100, veh: 50, merc: 25 }, teams: [], mines: [], nests: [], next: 0, min: 50 };
 const tier = () => Math.min(5, Math.floor((P.bounty || 0) / 300));
-const size = b => Math.min(MAX, 2 + Math.floor(b / 120));
+const rank = b => Math.floor((b || 0) / B.min);
+const size = b => b >= B.min ? Math.min(MAX, 1 + rank(b)) : 0;
 B.reset = () => { B.teams.length = B.mines.length = B.nests.length = B.next = 0 };
 B.size = size; B.tier = tier;
 B.add = (n, why) => { P.bounty = (P.bounty || 0) + n; P.bountyT = 3; B.last = why };
@@ -15,7 +16,22 @@ B.kill = e => { // вызывается из кода убийства враг�
 };
 const alive = () => A.filter(e => e.merc && e.st !== 'd');
 B.alive = alive;
-const GUN = [['scr', 'smg', 'scr', 'ar'], ['scr', 'rpk', 'scr', 'smg'], ['scr', 'rpk', 'scr', 'vss'], ['scr', 'rpk', 'scr', 'vss'], ['scr', 'rpk', 'vss', 'scr'], ['scr', 'rpk', 'vss', 'scr']];
+// Rotate the loadout at every $50, including after reaching the squad cap.
+const kits = [
+ ['mp5','ar','smg','scr','m4','sg'],
+ ['scr','m4','rpk','p90','mp5','ar'],
+ ['vss','scr','rpk','m4','p90','aa12'],
+ ['rpk','vss','scr','aa12','m4','mg'],
+ ['scr','mg','vss','rpk','m4','aa12'],
+ ['mg','scr','rpk','vss','aa12','m4']
+];
+function loadout(i,t,level){
+ if((t>=2&&i===3)||(t>=4&&i===7))return 'm82';
+ if(i%6===0)return 'ssitp';
+ if(i%6===2)return 'srs';
+ const kit=kits[t];
+ return kit[(level-1+Math.floor(i/6)*2+[0,0,0,1,2,3][i%6])%kit.length];
+}
 
 function houseFor(p) { // дом для засады: в глуши на расстоянии от игрока, лучше впереди по ходу
   const R_ = window.Rural; if (!R_) return null;
@@ -32,16 +48,16 @@ function inHouse(s) {
   return null;
 }
 function spawnTeam() {
-  const t = tier(), n = size(P.bounty), site = t >= 1 ? houseFor(P) : null;
+  const t = tier(), level = rank(P.bounty), n = size(P.bounty), site = t >= 1 ? houseFor(P) : null;
   const centre = site ? { x: site.x, y: site.y } : (() => { const a = P.a + rr(-.8, .8), d = rr(700, 1000); return freePt(P.x + Math.cos(a) * d, P.y + Math.sin(a) * d) })();
   gid = Math.ceil(gid / 4) * 4;
   const team = { t0: bt, cx: centre.x, cy: centre.y, mem: [], tier: t, house: site && site.id };
   for (let i = 0; i < n; i++) {
     let pos = site && i < 5 ? inHouse(site) : null;
     if (!pos) { const a = rr(0, 6.28), d = rr(site ? 110 : 20, site ? 190 : 120); pos = freePt(centre.x + Math.cos(a) * d, centre.y + Math.sin(a) * d) }
-    const sniper = (t >= 2 && i === 3) || (t >= 4 && i === 7);
-    const w = sniper ? 'm82' : GUN[t][i & 3], e = mkA('e', pos.x, pos.y, '', { merc: 1, tier: t, hp: 110 + 28 * t, mhp: 110 + 28 * t, w, col: '#1d2230', hx: pos.x, hy: pos.y, amb: sniper ? 0 : bt + 9999, team });
-    e.mag = WPN[w].mag; e.ammo = 200; e.call = sniper ? 'ЧВК · Barrett' : 'ЧВК'; team.mem.push(e);
+    const w = loadout(i,t,level), sniper = w === 'm82';
+    const e = mkA('e', pos.x, pos.y, '', { merc: 1, tier: t, hp: 110 + 28 * t, mhp: 110 + 28 * t, w, col: '#1d2230', hx: pos.x, hy: pos.y, amb: sniper ? 0 : bt + 9999, team });
+    e.mag = WPN[w].mag; e.ammo = 200; e.call = sniper ? 'ЧВК · Barrett' : WPN[w].sound ? 'ЧВК · '+w.toUpperCase() : 'ЧВК'; team.mem.push(e);
   }
   // инженерные работы: мины на подходах, пулемётные гнёзда (с тир 2)
   const toP = Math.atan2(P.y - centre.y, P.x - centre.x);

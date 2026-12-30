@@ -108,14 +108,14 @@ if (location.protocol === "http:" || location.protocol === "https:") {
   function ghostStep(dt){const now=Date.now();
     for(const w of gV.values()){const p=poseAt(w.tr,now);w.x=p.x;w.y=p.y;w.a=p.a}
     for(const e of gE.values()){const p=poseAt(e.tr,now);e.x=p.x;e.y=p.y;e.a=p.a;e.ph=p.ph;if(e.fl>0)e.fl-=dt;if(e.hit>0)e.hit-=dt;const v=e.rideId?gV.get(e.rideId):null;e.veh=v||null;if(v){e.x=v.x;e.y=v.y}}}
-  function spawnNet(x,y,a,dmg,spd,rng,sp,pel,t){if(BL.length>700)return;for(let i=0;i<Math.min(pel||1,12);i++){const an=a+(Math.random()-.5)*2*sp;BL.push({x:x+Math.cos(an)*18,y:y+Math.sin(an)*18,vx:Math.cos(an)*spd,vy:Math.sin(an)*spd,l:rng/Math.max(1,spd),d:dmg,t,o:null,net:1})}
-    part(x+Math.cos(a)*24,y+Math.sin(a)*24,0,0,.06,'#ffd05a',7);snd('shot',x,y)}
+  function spawnNet(x,y,a,dmg,spd,rng,sp,pel,t,sound){if(BL.length>700)return;for(let i=0;i<Math.min(pel||1,12);i++){const an=a+(Math.random()-.5)*2*sp;BL.push({x:x+Math.cos(an)*18,y:y+Math.sin(an)*18,vx:Math.cos(an)*spd,vy:Math.sin(an)*spd,l:rng/Math.max(1,spd),d:dmg,t,o:null,net:1})}
+    part(x+Math.cos(a)*24,y+Math.sin(a)*24,0,0,.06,'#ffd05a',7);snd(sound==='srs'||sound==='ssitp'?sound:'shot',x,y)}
   function netEv(m){const d=m.d||{};
     if(m.k==='rew'){const v=+d.m||0;if(v>0&&v<=5000){P.money+=v;P.mf=(P.mf||0)+v;P.mfT=2.5;P.kills++;cnt.kill++;qprog('kill');window.Bounty?.kill({off:d.off,boss:d.boss,merc:d.merc,tier:Math.max(0,Math.min(5,d.tier|0))});if(d.off)note('★ Вражеский офицер ликвидирован: +$1000')}return}
     if(m.sx!==SX||m.sy!==SY)return;
     if(m.k==='hit'){if(wasGuest)return;for(const [u,dm] of d.e||[]){const e=A.find(o=>o.uid===u&&o.t==='e'&&!o.ghost);if(e&&e.st!=='d'){e.lastBy=m.from;hurt(e,Math.min(+dm||0,250),'n')}}
       for(const [id,dm] of d.v||[]){const v=V.find(o=>o.team==='e'&&!o.ghost&&o.hp>0&&vid(o)===id);if(v)v.hp-=Math.min(+dm||0,400)}return}
-    if(m.k==='sh'){for(const s of d.s||[]){const [ty,x,y,a,dmg,spd,rng,sp,pel]=s;if(ty===1){if(m.from!==hostId()||!wasGuest)continue;spawnNet(x,y,a,dmg,spd,rng,sp,pel,'e')}else spawnNet(x,y,a,dmg,spd,rng,sp,pel,'n')}return}
+    if(m.k==='sh'){for(const s of d.s||[]){const [ty,x,y,a,dmg,spd,rng,sp,pel,sound]=s;if(ty===1){if(m.from!==hostId()||!wasGuest)continue;spawnNet(x,y,a,dmg,spd,rng,sp,pel,'e',sound)}else spawnNet(x,y,a,dmg,spd,rng,sp,pel,'n')}return}
     if(m.k==='bm'){const x=+d.x,y=+d.y,r=Math.min(+d.r||0,400),dm=Math.min(+d.d||0,400);if(!Number.isFinite(x)||!Number.isFinite(y)||!r)return;window.NETBM=1;try{boom(x,y,r,dm,String(d.o||'p'))}finally{window.NETBM=0}}}
   function flush(){if(hitE.size||hitV.size){sendEv('hit',{e:[...hitE],v:[...hitV]},hostId());hitE.clear();hitV.clear()}
     if(shotQ.length){sendEv('sh',{s:shotQ.slice(0,40)});shotQ=[]}}
@@ -123,7 +123,7 @@ if (location.protocol === "http:" || location.protocol === "https:") {
   function netTick(dt){try{roleTick();if(!ready)return;if(wasGuest){A=A.filter(e=>e.t!=='e'||e.ghost);V=V.filter(v=>v.team!=='e'||v.ghost);ghostStep(dt);window.PG=[];const bb=A.find(e=>e.boss&&e.ghost&&e.st!=='d');if(bb){bossT-=dt;if(bossT<=0){bossT=.25;if(!P.dead&&!P.veh&&Math.hypot(P.x-bb.x,P.y-bb.y)<55)hurt(P,30,'e');for(const v of V)if(v.team!=='e'&&!v.ghost&&v.hp>0&&Math.hypot(v.x-bb.x,v.y-bb.y)<75)v.hp-=400}}}
     else{const now=Date.now(),l=[];for(const p of mates())if(p.player.st!=='d'){const q=poseAt(p.player,now);l.push({x:q.x,y:q.y,hp:q.hp||100,st:'',t:'a',peer:p.id,pose:q.pose|0,hit:0,veh:null,uid:-p.id})}window.PG=l}}catch{}}
   const anyMates=()=>ready&&mates().length>0;
-  function netShot(x,y,a,w,t){if(!anyMates())return;if(t==='p')shotQ.push([0,Math.round(x),Math.round(y),+a.toFixed(3),w.dmg,w.spd,w.rng,+(w.sp||0).toFixed(3),w.pel||1]);else if(t==='e'&&!wasGuest)shotQ.push([1,Math.round(x),Math.round(y),+a.toFixed(3),w.dmg,w.spd,w.rng,+(w.sp||0).toFixed(3),w.pel||1])}
+  function netShot(x,y,a,w,t){if(!anyMates())return;if(t==='p')shotQ.push([0,Math.round(x),Math.round(y),+a.toFixed(3),w.dmg,w.spd,w.rng,+(w.sp||0).toFixed(3),w.pel||1]);else if(t==='e'&&!wasGuest)shotQ.push([1,Math.round(x),Math.round(y),+a.toFixed(3),w.dmg,w.spd,w.rng,+(w.sp||0).toFixed(3),w.pel||1,w.sound||0])}
   function netBoom(x,y,r,d,own){if(!anyMates())return;if(own==='p'||((own==='e'||own==='v')&&!wasGuest))sendEv('bm',{x:Math.round(x),y:Math.round(y),r,d,o:own})}
   function netHit(e,d){if(d>0)hitE.set(e.uid,(hitE.get(e.uid)||0)+d)}
   function netHitV(v,d){if(d>0&&v.gid)hitV.set(v.gid,(hitV.get(v.gid)||0)+d)}

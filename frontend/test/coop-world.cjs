@@ -51,6 +51,12 @@ async function main(){
  c2.run("hurt(A.find(e=>e.uid===777001),500,'p')");await pump(4); // a lethal hit may only wound; finish it
  assert.equal(c2.run('P.bounty'),b0+10,'guest receives bounty');assert.ok(c2.run('P.money')===m0+60&&c2.run('cnt.kill')===k0+1,'killer gets reward');assert.equal(c1.run('P.money'),hm0,'host gets no reward for guest kill');
  assert.equal(c2.run("A.find(e=>e.uid===777001).st"),'d','kill visible to guest');
+ // Suppressed shots must retain the same sound on the guest.
+ c2.run("globalThis.sounds=[];globalThis.originalSnd=snd;snd=k=>sounds.push(k)");
+ c1.run("for(const w of [WPN.srs,WPN.ssitp,WPN.ar])MWFNet.shot(P.x,P.y,0,w,'e')");
+ await pump(3);
+ assert.equal(c2.run("sounds.join(',')"),'srs,ssitp,shot');
+ c2.run("snd=originalSnd;BL=[]");
  // --- friendly fire: bullets ---
  c2.run('GODM=0;P.hp=100;P.dead=0;P.veh=null;BL=[]');c1.run('BL=[]');
  c1.run("bullet(P.x+20,P.y,0,WPN.ar,'p',P)");await pump(1);
