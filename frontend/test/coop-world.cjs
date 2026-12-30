@@ -19,7 +19,7 @@ async function main(){
   ctx.location={protocol:'https:',host:'t.local'};ctx.MWF={tok:()=>tok,api:()=>Promise.resolve({})};ctx.setInterval=f=>{timers.push(f);return 1};
   ctx.WebSocket=class{constructor(){this.readyState=1;this.bufferedAmount=0;const h={};const srv={readyState:1,bufferedAmount:0,on:(k,f)=>{h[k]=f},send:raw=>{this.onmessage&&this.onmessage({data:raw})},close(){}};
     this.send=raw=>h.message&&h.message(raw);this.close=()=>h.close&&h.close();c.ws=this;hub.attach(srv,'main')}};
-  vm.runInContext(online,ctx);c.ctx=ctx;return c;
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/js/bounty.js'),'utf8'),ctx);vm.runInContext(online,ctx);c.ctx=ctx;return c;
  }
  const c1=client('1'),c2=client('2');
  for(const c of [c1,c2]){c.run("newGame('assault');st='play'");c.ws.onopen();await tick();await tick()}
@@ -46,10 +46,10 @@ async function main(){
  assert.equal(c1.run("A.find(e=>e.uid===777001).hp"),hp0-30,'host applied guest damage');
  assert.equal(c2.run("A.find(e=>e.uid===777001).hp"),hp0-30,'guest sees updated hp');
  // guest kills it -> reward goes to guest only
- const m0=c2.run('P.money'),k0=c2.run('cnt.kill'),hm0=c1.run('P.money');
+ const b0=c2.run('P.bounty||0');const m0=c2.run('P.money'),k0=c2.run('cnt.kill'),hm0=c1.run('P.money');
  c2.run("hurt(A.find(e=>e.uid===777001),500,'p')");await pump(3);
  c2.run("hurt(A.find(e=>e.uid===777001),500,'p')");await pump(4); // a lethal hit may only wound; finish it
- assert.ok(c2.run('P.money')>m0&&c2.run('cnt.kill')===k0+1,'killer gets reward');assert.equal(c1.run('P.money'),hm0,'host gets no reward for guest kill');
+ assert.equal(c2.run('P.bounty'),b0+10,'guest receives bounty');assert.ok(c2.run('P.money')===m0+60&&c2.run('cnt.kill')===k0+1,'killer gets reward');assert.equal(c1.run('P.money'),hm0,'host gets no reward for guest kill');
  assert.equal(c2.run("A.find(e=>e.uid===777001).st"),'d','kill visible to guest');
  // --- friendly fire: bullets ---
  c2.run('GODM=0;P.hp=100;P.dead=0;P.veh=null;BL=[]');c1.run('BL=[]');

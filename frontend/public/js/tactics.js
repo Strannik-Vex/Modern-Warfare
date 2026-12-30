@@ -8,7 +8,7 @@
 const rnd = Math.random, role = e => e.uid & 3; // 0 командир, 1 пулемёт/прикрытие, 2 и 3 — фланги
 const Tac = window.Tac = { on: true, role };
 
-const regular = e => e.on !== 0 && !e.boss && !e.off && !e.veh && e.k !== 'medic' && e.w !== 'snp' && (e.t === 'e' || e.t === 'a');
+const regular = e => e.on !== 0 && !e.boss && !e.off && !e.veh && e.k !== 'medic' && e.w !== 'snp' && e.w !== 'm82' && (e.t === 'e' || e.t === 'a');
 function mates(e) { // живые бойцы своей группы поблизости (кэш .6 с)
   if (e._mt && bt - e._mtT < .6) return e._mt;
   const k = e.uid >> 2; e._mtT = bt;

@@ -111,7 +111,7 @@ if (location.protocol === "http:" || location.protocol === "https:") {
   function spawnNet(x,y,a,dmg,spd,rng,sp,pel,t){if(BL.length>700)return;for(let i=0;i<Math.min(pel||1,12);i++){const an=a+(Math.random()-.5)*2*sp;BL.push({x:x+Math.cos(an)*18,y:y+Math.sin(an)*18,vx:Math.cos(an)*spd,vy:Math.sin(an)*spd,l:rng/Math.max(1,spd),d:dmg,t,o:null,net:1})}
     part(x+Math.cos(a)*24,y+Math.sin(a)*24,0,0,.06,'#ffd05a',7);snd('shot',x,y)}
   function netEv(m){const d=m.d||{};
-    if(m.k==='rew'){const v=+d.m||0;if(v>0&&v<=5000){P.money+=v;P.mf=(P.mf||0)+v;P.mfT=2.5;P.kills++;cnt.kill++;qprog('kill');if(d.off)note('★ Вражеский офицер ликвидирован: +$1000')}return}
+    if(m.k==='rew'){const v=+d.m||0;if(v>0&&v<=5000){P.money+=v;P.mf=(P.mf||0)+v;P.mfT=2.5;P.kills++;cnt.kill++;qprog('kill');window.Bounty?.kill({off:d.off,boss:d.boss,merc:d.merc,tier:Math.max(0,Math.min(5,d.tier|0))});if(d.off)note('★ Вражеский офицер ликвидирован: +$1000')}return}
     if(m.sx!==SX||m.sy!==SY)return;
     if(m.k==='hit'){if(wasGuest)return;for(const [u,dm] of d.e||[]){const e=A.find(o=>o.uid===u&&o.t==='e'&&!o.ghost);if(e&&e.st!=='d'){e.lastBy=m.from;hurt(e,Math.min(+dm||0,250),'n')}}
       for(const [id,dm] of d.v||[]){const v=V.find(o=>o.team==='e'&&!o.ghost&&o.hp>0&&vid(o)===id);if(v)v.hp-=Math.min(+dm||0,400)}return}
@@ -127,7 +127,7 @@ if (location.protocol === "http:" || location.protocol === "https:") {
   function netBoom(x,y,r,d,own){if(!anyMates())return;if(own==='p'||((own==='e'||own==='v')&&!wasGuest))sendEv('bm',{x:Math.round(x),y:Math.round(y),r,d,o:own})}
   function netHit(e,d){if(d>0)hitE.set(e.uid,(hitE.get(e.uid)||0)+d)}
   function netHitV(v,d){if(d>0&&v.gid)hitV.set(v.gid,(hitV.get(v.gid)||0)+d)}
-  function netReward(by,m,e){if(!by||!ready)return false;sendEv('rew',{m,off:e.off?1:0},by);return true}
+  function netReward(by,m,e){if(!by||!ready)return false;sendEv('rew',{m,off:e.off?1:0,boss:e.boss?1:0,merc:e.merc?1:0,tier:e.tier|0},by);return true}
   function peersNear(x,y,r){if(!ready)return 0;let n=0;const now=Date.now();for(const p of mates()){const q=poseAt(p.player,now);if(p.player.to.st!=='d'&&Math.hypot(q.x-x,q.y-y)<r)n++;for(const a of p.squad.values()){const s=poseAt(a,now);if(Math.hypot(s.x-x,s.y-y)<r)n++}}return n}
   function ownFlip(k){ownLocal[k]=bt}
   window.MWFNet={tick:netTick,shot:netShot,boom:netBoom,hit:netHit,hitV:netHitV,reward:netReward,near:peersNear,ownFlip,drawWorld,drawMap,drawMiniMap,drawStatus,visibleAllies,worldTime,otherSectors};

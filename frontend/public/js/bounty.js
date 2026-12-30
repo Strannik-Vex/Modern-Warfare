@@ -3,9 +3,10 @@
 // Чем выше цена, тем больше (до 20) и лучше вооружены наёмники: умеют засады в домах, ставят мины и пулемётные гнёзда.
 (() => {
 'use strict';
-const MAX = 20, B = window.Bounty = { PRICE: { man: 10, off: 100, veh: 50, merc: 25 }, teams: [], mines: [], nests: [], next: 60, min: 100 };
+const MAX = 20, B = window.Bounty = { PRICE: { man: 10, off: 100, veh: 50, merc: 25 }, teams: [], mines: [], nests: [], next: 0, min: 50 };
 const tier = () => Math.min(5, Math.floor((P.bounty || 0) / 300));
 const size = b => Math.min(MAX, 2 + Math.floor(b / 120));
+B.reset = () => { B.teams.length = B.mines.length = B.nests.length = B.next = 0 };
 B.size = size; B.tier = tier;
 B.add = (n, why) => { P.bounty = (P.bounty || 0) + n; P.bountyT = 3; B.last = why };
 B.kill = e => { // вызывается из кода убийства врага, только если убил игрок
@@ -38,8 +39,9 @@ function spawnTeam() {
   for (let i = 0; i < n; i++) {
     let pos = site && i < 5 ? inHouse(site) : null;
     if (!pos) { const a = rr(0, 6.28), d = rr(site ? 110 : 20, site ? 190 : 120); pos = freePt(centre.x + Math.cos(a) * d, centre.y + Math.sin(a) * d) }
-    const w = GUN[t][i & 3], e = mkA('e', pos.x, pos.y, '', { merc: 1, tier: t, hp: 110 + 28 * t, mhp: 110 + 28 * t, w, col: '#1d2230', hx: pos.x, hy: pos.y, amb: bt + 9999, team });
-    e.mag = WPN[w].mag; e.ammo = 200; e.call = 'ЧВК'; team.mem.push(e);
+    const sniper = (t >= 2 && i === 3) || (t >= 4 && i === 7);
+    const w = sniper ? 'm82' : GUN[t][i & 3], e = mkA('e', pos.x, pos.y, '', { merc: 1, tier: t, hp: 110 + 28 * t, mhp: 110 + 28 * t, w, col: '#1d2230', hx: pos.x, hy: pos.y, amb: sniper ? 0 : bt + 9999, team });
+    e.mag = WPN[w].mag; e.ammo = 200; e.call = sniper ? 'ЧВК · Barrett' : 'ЧВК'; team.mem.push(e);
   }
   // инженерные работы: мины на подходах, пулемётные гнёзда (с тир 2)
   const toP = Math.atan2(P.y - centre.y, P.x - centre.x);
@@ -65,7 +67,7 @@ B.tick = function (dt) {
   const live = alive();
   B.teams = B.teams.filter(t => t.mem.some(e => e.st !== 'd'));
   B.nests = B.nests.filter(e => e.st !== 'd');
-  B.next -= dt;
+  B.next = Math.max(0, B.next - dt);
   if (!live.length && B.next <= 0 && (P.bounty || 0) >= B.min) { spawnTeam(); B.next = Math.max(90, 300 - P.bounty / 8) }
   // охота: если игрок не пришёл в засаду, наёмники выходят на поиск
   for (const t of B.teams) {

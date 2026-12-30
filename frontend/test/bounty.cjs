@@ -5,6 +5,7 @@ const gfx=new Proxy({createLinearGradient:()=>grad,createRadialGradient:()=>grad
 function elem(tag='div'){return {tagName:tag,style:{},width:800,height:600,innerHTML:'',getContext:()=>gfx,getBoundingClientRect:()=>({left:0,top:0,width:800,height:600}),appendChild:noop,remove:noop,click:noop,setAttribute:noop,addEventListener:noop,captureStream:()=>({getTracks:()=>[{stop:noop}]})}}
 const els={c:elem('canvas'),pn:elem(),mc:elem('canvas')};const spoken=[];
 const ctx={document:{getElementById:id=>els[id]||(els[id]=elem()),createElement:elem,body:elem(),head:elem()},innerWidth:800,innerHeight:600,localStorage:{},performance:{now:()=>0},requestAnimationFrame:noop,setTimeout:()=>1,clearTimeout:noop,addEventListener:noop,removeEventListener:noop,alert:e=>{throw new Error(e)},console,Blob,URL:{createObjectURL:()=>'blob:t',revokeObjectURL:noop},MediaRecorder:class{static isTypeSupported(){return true}constructor(){this.state='inactive'}start(){}stop(){}}};
+let roll;ctx.Math=Object.create(Math);ctx.Math.random=()=>roll??Math.random();
 ctx.window=ctx;ctx.globalThis=ctx;vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1],ctx,{timeout:15000});
 const run=x=>vm.runInContext(x,ctx,{timeout:15000});
@@ -26,6 +27,30 @@ run("V.push({team:'e',hp:0,k:'jeep',x:P.x+500,y:P.y,lastP:bt,pass:[],max:100})")
 run("V.push({team:'e',hp:0,k:'jeep',x:P.x+500,y:P.y,lastP:-99,pass:[],max:100})");run("Bounty.tick(.05)");assert.equal(run('P.bounty'),before+50,'not by player: no reward');
 run("V=V.filter(v=>v.hp>0)");
 // scaling
+run("A=[];Bounty.reset();P.bounty=49;Bounty.tick(.05)");
+assert.equal(run('Bounty.alive().length'),0);
+run("P.bounty=50;Bounty.tick(.05)");
+assert.equal(run('Bounty.alive().length'),2);
+for(const [price,count] of [[599,0],[600,1],[1200,2]]){
+ run("A=[];Bounty.reset();P.bounty="+price+";Bounty.tick(.05)");
+ assert.equal(run("Bounty.alive().filter(e=>e.w==='m82'&&e.mag===WPN.m82.mag).length"),count);
+}
+for(const bleed of [false,true]){
+ run("A=[];V=[];Bounty.reset();P.money=P.kills=P.bounty=0;globalThis.victim=mkA('e',P.x+400,P.y,'', {lastBy:123});P.veh=mkV('fpv',victim.x,victim.y);P.veh.fuel=0");
+ roll=bleed?.3:.8;
+ run("fpv(P.veh,0,0,.05)");
+ roll=undefined;
+ if(bleed){
+  assert.equal(run('victim.st'),'w');
+  assert.equal(run('P.money'),0);
+  run("victim.hp=.001;think(victim,.05)");
+ }
+ run("think(victim,.05);hurt(victim,100,'p')");
+ assert.equal(run('victim.st'),'d');
+ assert.equal(run('P.money'),60);
+ assert.equal(run('P.kills'),1);
+ assert.equal(run('P.bounty'),10);
+}
 const rows=[];
 for(const b of [150,700,1500,3200,9000]){
  run(`A=A.filter(o=>o.job);Bounty.mines.length=0;Bounty.nests.length=0;Bounty.teams.length=0;P.bounty=${b};Bounty.next=0;Bounty.spawn()`);
