@@ -19,6 +19,7 @@ game-tests:
     - node frontend/test/story.cjs
     - node frontend/test/settings.cjs
     - node frontend/test/tactics.cjs
+    - node frontend/test/bounty.cjs
     - node --test backend/test/feedback.test.js
 
 .build:

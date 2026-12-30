@@ -19,6 +19,7 @@ function call(e, txt) { if (e.sayT <= 0 && rnd() < .5) say(e, txt) }
 
 // Бой с обнаруженной целью. true — движение выбрано тактикой (стрельбу ведёт обычный код).
 Tac.engage = function (e, tg, d, dt, sp) {
+  if (e.fixed && e.st !== 'd') { if (tg.k !== 'fpv') e.a = Math.atan2(tg.y - e.y, tg.x - e.x); return true } // пулемётное гнездо
   if (!Tac.on || !regular(e) || tg.k === 'fpv') return false;
   const m = mates(e); if (!m.length) return false;
   const r = role(e), base = Math.atan2(e.y - tg.y, e.x - tg.x);
@@ -68,6 +69,7 @@ Tac.engage = function (e, tg, d, dt, sp) {
 
 // Движение к последней известной точке цели: перебежки парами (одни идут, другие прикрывают); часть группы — засада.
 Tac.advance = function (e, dt, sp) {
+  if (e.fixed) return true;
   if (!Tac.on || !regular(e) || e.t !== 'e') return false;
   const m = mates(e); if (m.length < 2) return false;
   const r = role(e), age = bt - e.lk.t;
@@ -80,7 +82,7 @@ Tac.advance = function (e, dt, sp) {
 
 // Круговой обзор: стоящие бойцы смотрят каждый в свой сектор.
 Tac.scan = function (e, dt) {
-  if (!Tac.on || !regular(e) || e.mvg || e.tgt) return;
+  if (!Tac.on || !regular(e) || e.fixed || e.mvg || e.tgt) return;
   if (e.sa == null) e.sa = e.a;
   e.a += ad(e.sa + role(e) * 1.57 + Math.sin(bt * .35 + e.uid) * .8, e.a) * Math.min(1, dt * 1.5);
 };
@@ -89,7 +91,7 @@ Tac.G = {};
 // Засада: огонь только когда цель подошла вплотную (или по ним уже стреляли); пулемётчик ведёт плотный огонь.
 const fire0 = window.fire;
 window.fire = function (e, tg, sk) {
-  if (e.amb != null && bt < e.amb) { if (e.hit > -2 || dist(e, tg) < 170) e.amb = 0; else return }
+  if (e.amb != null && bt < e.amb) { if (e.hit > -2 || dist(e, tg) < (e.merc ? 190 + 20 * (e.tier || 0) : 170)) e.amb = 0; else return }
   const c = e.cd; fire0.apply(this, arguments);
   if (e.sup && e.cd > c) e.cd *= .8;
 };
