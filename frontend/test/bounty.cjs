@@ -63,8 +63,18 @@ assert.ok(rows[3].inHome>=1,'mercs wait inside a house');
 // mercs have better kit
 assert.ok(run("A.filter(e=>e.merc&&!e.nest).some(e=>['scr','rpk','vss'].includes(e.w))"));
 // mine blows up the player
-run("A=A.filter(o=>o.job);st='play';P.dead=0;Bounty.next=1e9;Bounty.mines.length=0;P.hp=100;Bounty.mines.push({x:P.x,y:P.y});Bounty.tick(.05)");
+run("A=A.filter(o=>o.job);st='play';P.dead=0;Bounty.next=1e9;Bounty.mines.length=0;P.hp=150;Bounty.mines.push({x:P.x,y:P.y});Bounty.tick(.05)");
 assert.ok(run('Bounty.mines.length')==0&&run('P.hp')<100,'enemy mine hurts the player');
-// death halves bounty
-run("P.bounty=400;die()");assert.equal(run('P.bounty'),200);
+const labels=[];
+gfx.fillText=text=>labels.push(text);
+run("P.bounty=0;hud();P.bounty=401;hud()");
+assert.ok(labels.some(s=>String(s).includes('НАГРАДА ЗА ВАШУ ГОЛОВУ  $0')));
+assert.ok(labels.some(s=>String(s).includes('НАГРАДА ЗА ВАШУ ГОЛОВУ  $401')));
+// One payment per death, capped at the balance before halving the bounty.
+for(const [money,price,left] of [[500,401,99],[50,400,0],[400,400,0],[0,400,0],[500,0,500]]){
+ run("P.dead=0;st='play';P.money="+money+";P.bounty="+price+";die();die()");
+ assert.equal(run('P.money'),left);
+ assert.equal(run('P.bounty'),Math.floor(price/2));
+ assert.ok(run('pn.innerHTML').includes('−$'+(money-left)));
+}
 console.log('BOUNTY PASS: +10/+100/+50 per player kill, mercenary squads up to 20 scale with bounty, house ambush, mines, nests');

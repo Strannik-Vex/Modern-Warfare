@@ -92,10 +92,7 @@ window.fire = function (e, tg, sk) {
   const c = e.cd; fire0.apply(this, arguments);
   if (e.merc && e.cd > c) e.cd *= Math.max(.5, .62 - .04 * (e.tier || 0));
 };
-// засада наёмников: огонь по сигналу — цель вошла в «зону поражения» (шире, чем у обычных)
 
-const die0 = window.die;
-window.die = function () { if (P.bounty) P.bounty = Math.floor(P.bounty * .5); return die0.apply(this, arguments) };
 
 const upd0 = window.update;
 window.update = function (dt) { upd0.apply(this, arguments); B.tick(dt) };
@@ -105,10 +102,14 @@ const hud0 = window.hud;
 window.hud = function () {
   hud0.apply(this, arguments);
   if (st !== 'play' || P.dead) return;
-  const b = P.bounty || 0; if (!b && !alive().length) return;
+  const b = P.bounty || 0;
   const n = alive().filter(e => !e.nest).length;
-  pnl(12, 150, 190, 22, .7); g.font = 'bold 12px Consolas'; g.textAlign = 'left'; g.fillStyle = P.bountyT > 0 ? '#ffd23a' : '#e8c27a';
-  g.fillText('РОЗЫСК $' + b + (n ? ' · ЧВК ' + n : ''), 20, 165);
+  g.save();
+  const label = 'НАГРАДА ЗА ВАШУ ГОЛОВУ  $' + b + (n ? ' · ЧВК ' + n : '');
+  g.font = 'bold 13px Consolas';
+  pnl(12, 150, g.measureText(label).width + 20, 26, .82); g.textAlign = 'left'; g.fillStyle = P.bountyT > 0 ? '#ffd23a' : '#e8c27a';
+  g.fillText(label, 22, 168);
+  g.restore();
 };
 const vis = o => Math.abs(o.x - cam.x) < W / cam.z / 2 + 40 && Math.abs(o.y - cam.y) < H / cam.z / 2 + 40;
 const lab0 = window.drawLab;

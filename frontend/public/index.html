@@ -294,7 +294,13 @@ function boom(x,y,r,d,own){const ff=NETBM;if(!ff&&window.MWFNet)MWFNet.boom(x,y,
  for(const v of V){if(own=='e'&&v.team=='e')continue;if(ff&&v.team=='e')continue;const dd=Math.hypot(v.x-x,v.y-y);if(dd<r&&v.hp>0){const dm=d*(1-dd/r)*.6;if(own=='p')v.lastP=bt;if(v.ghost)MWFNet.hitV(v,dm);else v.hp-=dm}}
  ncs(x,y,r+200,c=>{for(const o of c.o){if(o.t=='b'||o.t=='s'){const dx=Math.max(0,Math.abs(o.x-x)-o.w/2),dy=Math.max(0,Math.abs(o.y-y)-o.h/2);if(Math.hypot(dx,dy)<r){const was=o.hp;o.hp-=(o.t=='b'?0:d*3)*(1-Math.hypot(dx,dy)/r);if(o.t=='b')bhp.set(o.id,o.hp);if(was>0&&o.hp<=0){for(let i=0;i<12;i++)part(o.x+rr(-o.w/2,o.w/2),o.y+rr(-o.h/2,o.h/2),rr(-60,60),rr(-60,60),1.5,'#777',9)}}}
   }});}
-function die(){pressStopRecording();P.dead=1;st='dead';pan='dead';open(`<h2>ВЫ ПОГИБЛИ</h2><p>Бой окончен. Отряд ждёт на базе.</p><button onclick="respawn()">Вернуться на базу</button> <button onclick=\"vanRespawn()\">Вызвать буханку с солдатами (на месте гибели)</button><div style=\"margin-top:6px;color:#e6d36a\">${bt<VANCD?'Буханка занята ещё '+Math.ceil(VANCD-bt)+' с':'Буханка готова'}</div>`)}
+function die(){
+ if(P.dead)return;
+ const bounty=P.bounty||0, loss=Math.min(bounty,Math.max(0,P.money));
+ P.money=Math.max(0,P.money-loss);
+ P.bounty=Math.floor(bounty/2);
+ P.mf=P.mfT=0;
+ pressStopRecording();P.dead=1;st='dead';pan='dead';open(`<h2>ВЫ ПОГИБЛИ</h2><p>Бой окончен. Отряд ждёт на базе.</p><p>Награда за вашу голову <b>$${bounty}</b><br>Списано <b style="color:#fa9879">−$${loss}</b> · Остаток <b>$${P.money}</b><br>Новая награда <b>$${P.bounty}</b></p><button onclick="respawn()">Вернуться на базу</button> <button onclick=\"vanRespawn()\">Вызвать буханку с солдатами (на месте гибели)</button><div style=\"margin-top:6px;color:#e6d36a\">${bt<VANCD?'Буханка занята ещё '+Math.ceil(VANCD-bt)+' с':'Буханка готова'}</div>`)}
 function respawn(){P.dead=0;P.hp=70;P.bl=0;P.x=POI.base[0]*T;P.y=POI.base[1]*T+90;P.carry=null;P.veh=null;rep-=2;st='play';closeP()}
 // ================= ИИ =================
 function wp(e){return WPN[e.w]||WPN.pst}
