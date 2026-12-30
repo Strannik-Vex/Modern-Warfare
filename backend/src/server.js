@@ -5,6 +5,7 @@ import rateLimit from '@fastify/rate-limit';
 import pg from 'pg';
 import Redis from 'ioredis';
 import bcrypt from 'bcryptjs';
+import { createFlagHub } from './flags.js';
 import { createPresenceHub } from './presence.js';
 import { registerFeedback, isAdmin } from './feedback.js';
 
@@ -128,14 +129,16 @@ app.get('/api/stats', { preHandler: auth }, async (req) => {
 });
 
 // ---------- мультиплеер (WebSocket) ----------
-const presence = createPresenceHub({verify: async token => {
+const verifyPlayer = async token => {
   const claims = app.jwt.verify(token);
   const {rows} = await db.query('SELECT id, username FROM users WHERE id=$1', [claims.id]);
   if (!rows[0]) throw new Error('unknown user');
   return {id: rows[0].id, name: rows[0].username};
-}});
+};
+const presence = createPresenceHub({verify:verifyPlayer});
+const flags = createFlagHub(verifyPlayer);
 app.get('/api/online', async () => ({ online: presence.online() }));
-app.get('/ws', { websocket: true }, (conn, req) => presence.attach(conn.socket, req.query.room, req.query.token));
+app.get('/ws', { websocket: true }, (conn, req) => req.query.mode==='flags' ? flags(conn.socket) : presence.attach(conn.socket, req.query.room, req.query.token));
 
 app.setErrorHandler((err, req, rep) => {
   req.log.error(err);

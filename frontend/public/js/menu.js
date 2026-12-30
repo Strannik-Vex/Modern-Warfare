@@ -47,6 +47,7 @@ function home() {
   const card = (title, svg, f) => { const b = btn(`<svg viewBox="0 0 100 100" width="140" fill="none" stroke="#d1b84a" stroke-width="6">${svg}</svg><div style="font-size:22px">${title}</div>`, f); b.style.width = '270px'; b.style.padding = '30px'; b.style.textAlign = 'center'; row.appendChild(b) };
   card('СЮЖЕТ', '<path d="M20 55Q20 15 50 15T80 55V68H20Z"/><path d="M26 48H74V66H26Z" fill="#d8cf6a55"/><path d="M34 68V85H66V68"/>', story);
   card('ЗАХВАТ ТОЧЕК', '<path d="M28 90V10M28 14H80L66 30L80 46H28"/><ellipse cx="50" cy="90" rx="36" ry="7"/>', classic);
+  card('КАЗАКИ-РАЗБОЙНИКИ', '<path d="M18 88L76 12M82 88L24 12M72 17L91 33L72 34L68 49L54 39M28 17L9 33L28 34L32 49L46 39"/><circle cx="50" cy="72" r="10"/>',()=>{hide();FlagMode.open()});
   box.appendChild(row);
   const sm = document.createElement('div'); sm.style.cssText = 'display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:6vh';
   for (const [t, f] of [['⚙ Настройки', () => MWSet.open('Управление', home)], ['💡 Поддержка и предложения', () => Support.open()]]) { const b = btn(t, f); b.style.width = 'auto'; sm.append(b) }

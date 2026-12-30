@@ -57,7 +57,7 @@ async function loadShot(key,file){
   if(response.ok)shotSamples.set(key,await AC.decodeAudioData(await response.arrayBuffer()));
  }catch{} // Keep the quieter synthesized fallback when offline.
 }
-function snd(k,x,y){if(!AC)return;try{const d=x==null?0:Math.hypot(x-P.x,y-P.y),v=cl(1-d/1000,0,1);if(v<=.02)return;const t=AC.currentTime,gn=AC.createGain();gn.connect(AC.destination);
+function snd(k,x,y,listener=P){if(!AC)return;try{const d=x==null?0:Math.hypot(x-listener.x,y-listener.y),v=cl(1-d/1000,0,1);if(v<=.02)return;const t=AC.currentTime,gn=AC.createGain();gn.connect(AC.destination);
  const sample=shotSamples.get(k);
  if(sample){const src=AC.createBufferSource();src.buffer=sample;src.connect(gn);gn.gain.value=v*.48;src.start(t);return}
  if(k=='beep'){const o=AC.createOscillator();o.type='square';o.frequency.value=700+R()*500;o.connect(gn);gn.gain.setValueAtTime(.04,t);gn.gain.exponentialRampToValueAtTime(.001,t+.07);o.start(t);o.stop(t+.08);return}
@@ -753,6 +753,11 @@ function man(e,pl){if(e.job&&!pl&&e.st==''&&!e.gone)jobTag(e);const K=pl?P.spec:
  if(kk=='medic'){g.fillStyle='#c22';g.fillRect(-10,-1,4,2);g.fillRect(-9,-2.5,2,5)}else if(kk=='eng'){g.fillStyle='#6a4a22';g.fillRect(-19,-1,15,2);g.fillStyle='#888';g.fillRect(-22,-3,4,6)}else if(kk=='scout'){g.fillStyle='#222';g.fillRect(-17,-5,13,1)}else if(kk=='mg'){g.fillStyle='#b8a040';for(let i=0;i<4;i++)g.fillRect(-13+i*2.5,-8,1.6,2)}
  g.fillStyle=col;g.beginPath();g.ellipse(0,0,6.5,11,0,0,6.3);g.fill();g.fillStyle='rgba(0,0,0,.22)';for(let i=0;i<5;i++){g.beginPath();g.ellipse(hash(u,i,5)*8-4,hash(u,i,6)*14-7,2.5,2,i,0,6.3);g.fill()}
  g.fillStyle=dk;rrc(-4,-8,10,16,2);g.fillStyle='#4a4a3a';for(let i=0;i<3;i++)g.fillRect(4,-6+i*4.2,2.5,3);g.fillStyle='rgba(255,255,255,.1)';g.fillRect(4,-7,3,14);g.fillStyle=en?'#5a2a26':'#2c4a2e';g.fillRect(-1,-9.5,2.4,4);g.fillRect(-1,5.5,2.4,4);g.fillStyle='#222';g.fillRect(-6,-5,3,3);g.fillRect(-6,2,3,3);g.fillStyle='rgba(255,255,255,.08)';g.fillRect(-3,-7,1.5,14);
+ if(e.pickaxe){
+  g.fillStyle='#97663b';g.fillRect(3,3,27,3);g.fillStyle='#bbc6c0';g.fillRect(26,-5,4,19);g.fillRect(23,-8,5,4);g.fillRect(23,13,5,4);
+ }else if(e.charge){
+  g.fillStyle='#4b352a';g.fillRect(5,-1,14,11);g.fillStyle='#fc8143';g.fillRect(8,0,3,9);g.fillRect(14,0,3,9);
+ }else{
  g.fillStyle=w.col;g.fillRect(4+rec,3,w.len,3);g.fillRect(4+rec,2,6,5);g.strokeStyle='#8a8a7a';g.lineWidth=.7;g.strokeRect(4+rec,3,w.len,3);g.strokeRect(4+rec,2,6,5);
  if(w.sound){
   const tip=4+rec+w.len;
@@ -762,7 +767,7 @@ function man(e,pl){if(e.job&&!pl&&e.st==''&&!e.gone)jobTag(e);const K=pl?P.spec:
  }
  if(w==WPN.snp){g.fillStyle='#111';g.fillRect(10+rec,0,9,3)}if(w==WPN.mg){g.fillRect(w.len+rec-2,6,2,6);g.fillRect(w.len+rec-2,-1,2,3)}if(w==WPN.sg){g.fillStyle='#6a4a28';g.fillRect(12+rec,6,9,3)}if(w==WPN.ar||w==WPN.smg){g.fillStyle='#111';g.fillRect(10+rec,5,3,6)}
  if(e.fl>0||(pl&&P.fl>0)){g.fillStyle='#ffd05a';g.beginPath();g.moveTo(w.len+4,4);g.lineTo(w.len+16,0);g.lineTo(w.len+16,8);g.fill()}
- g.strokeStyle=col;g.lineCap='round';g.lineWidth=3.4;g.beginPath();g.moveTo(1,-8);g.lineTo(5+w.len*.5+rec,4);g.moveTo(1,8);g.lineTo(7+rec,4.5);g.stroke();
+ }g.strokeStyle=col;g.lineCap='round';g.lineWidth=3.4;g.beginPath();g.moveTo(1,-8);g.lineTo(5+w.len*.5+rec,4);g.moveTo(1,8);g.lineTo(7+rec,4.5);g.stroke();
  g.fillStyle='#1a1a18';g.beginPath();g.arc(5+w.len*.5+rec,4,2.3,0,6.3);g.fill();g.beginPath();g.arc(7+rec,4.5,2.2,0,6.3);g.fill();
  g.fillStyle=en?'#b22':(e.acc||'#3b8a4a');g.fillRect(-2,-10.5,4,3);
  g.fillStyle=dk;g.beginPath();g.arc(1,0,5.8,0,6.3);g.fill();g.fillStyle='rgba(0,0,0,.25)';for(let i=0;i<3;i++){g.beginPath();g.arc(1+hash(u,i,7)*6-3,hash(u,i,8)*6-3,1.6,0,6.3);g.fill()}g.fillStyle='rgba(255,255,255,.12)';g.beginPath();g.arc(0,-1.5,3,0,6.3);g.fill();
@@ -1102,7 +1107,7 @@ cv.onmousedown=e=>{initA();if(SQ.pend&&st=='play'&&!pan&&e.button==0){const p=SQ
 cv.onwheel=e=>{if(bm&&st=='play'&&!pan){rotB();return}cam.z=cl(cam.z*(e.deltaY<0?1.1:.9),.7,1.6)};
 let last=0,fpsT=0,fc=0,ft=0,mapRefresh=0;
 function loop(t){requestAnimationFrame(loop);const dt0=(t-last)/1000;if(dt0<1/S.fps-.002)return;last=t;const dt=Math.min(.05,dt0);fc++;ft+=dt0;if(ft>1){fpsT=fc;fc=0;ft=0}
- if(P)tickWorld(dt,st=='play'&&!pan);if(st=='play'&&!pan){update(dt)}else buzzOff();if(pan==='map'&&t-mapRefresh>=100){mapRefresh=t;drawMapView()}if(P&&(st=='play'||st=='pause'||st=='dead'))render(dt);else{g.fillStyle='#10130c';g.fillRect(0,0,W,H);g.fillStyle='#2a3320';g.font='bold 54px Consolas';g.fillText('MODERN WARFARE: FRONTLINE',W/2-430,H/2-250)}}
+ if(window.FlagMode?.active){FlagMode.draw(dt);return}if(P)tickWorld(dt,st=='play'&&!pan);if(st=='play'&&!pan){update(dt)}else buzzOff();if(pan==='map'&&t-mapRefresh>=100){mapRefresh=t;drawMapView()}if(P&&(st=='play'||st=='pause'||st=='dead'))render(dt);else{g.fillStyle='#10130c';g.fillRect(0,0,W,H);g.fillStyle='#2a3320';g.font='bold 54px Consolas';g.fillText('MODERN WARFARE: FRONTLINE',W/2-430,H/2-250)}}
 // ================= ВЫБОР УСТРОЙСТВА И СЕНСОРНОЕ УПРАВЛЕНИЕ =================
 var DEV=localStorage.mwfDev||'';const PCHELP='WASD — движение, ЛКМ — огонь, ПКМ — прицел, E — взаимодействие, F — подобрать, H — помощь, B — строить, G — граната (T — тип), Tab — инвентарь, M — карта, J — задания, Красная зона на карте — вражеская точка: встаньте в круг, зачистите охрану и удерживайте. Мир — один большой сектор. В карте (M) ЛКМ или колёсико мыши ставит метку с расстоянием, ПКМ убирает. V — панель приказов отряду, X — отряд в точку у курсора, Z — разделить отряд, K — артудар ($300). В здания можно входить (дверь — с южной стороны). Военкор: F2 — фото, I — видео, F3 — личный архив, J — редакция и публикация репортажей. B, 0 — выбор дрона. B, L — станция защиты от FPV.';
 const MOBHELP='Левый стик — движение. Правый стик — прицел: потяните дальше — идёт огонь, короткий тап по правому стику — одиночный выстрел. Кнопки по бокам: ✋ взаимодействие, перезарядка, граната, смена оружия, подобрать, помощь раненому, ⚡ бег и присесть (переключатели). Вверху: пауза, карта, инвентарь, задания, ⋯ — остальные команды (отряд, строительство, дроны, авиаудар, рация). Тап по экрану ставит постройку или точку приказа. Союзникам можно писать приказы: «Говорить» → «возьми 3 солдат и едьте на блокпост», «возьми дрон».';
@@ -1153,5 +1158,5 @@ boot();requestAnimationFrame(loop);
 
 </script>
 <script src="/js/online.js"></script>
-<script src="/js/gore.js"></script><script src="/js/story-core.js"></script><script src="/js/story-cut.js"></script><script src="/js/story-m1.js"></script><script src="/js/sniper.js"></script><script src="/js/story-m2.js"></script><script src="/js/story-m3.js"></script><script src="/js/voice.js"></script><script src="/js/hud.js"></script><script src="/js/rural.js"></script><script src="/js/damage.js"></script><script src="/js/fpv.js"></script><script src="/js/gas.js"></script><script src="/js/world.js"></script><script src="/js/menu.js"></script><script src="/js/settings.js"></script><script src="/js/support.js"></script><script src="/js/tactics.js"></script><script src="/js/bounty.js"></script>
+<script src="/js/gore.js"></script><script src="/js/story-core.js"></script><script src="/js/story-cut.js"></script><script src="/js/story-m1.js"></script><script src="/js/sniper.js"></script><script src="/js/story-m2.js"></script><script src="/js/story-m3.js"></script><script src="/js/voice.js"></script><script src="/js/hud.js"></script><script src="/js/rural.js"></script><script src="/js/damage.js"></script><script src="/js/fpv.js"></script><script src="/js/gas.js"></script><script src="/js/world.js"></script><script src="/js/flags.js"></script><script src="/js/menu.js"></script><script src="/js/settings.js"></script><script src="/js/support.js"></script><script src="/js/tactics.js"></script><script src="/js/bounty.js"></script>
 </body></html>
