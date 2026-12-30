@@ -1,0 +1,48 @@
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),path=require('path');
+const html=fs.readFileSync(path.join(__dirname,'../public/index.html'),'utf8');
+const src=html.slice(html.indexOf('const nightLights='),html.indexOf('function render(dt)'));
+let gradients=0,clears=0,blits=0,arc,area;
+const noop=()=>{};
+const o={setTransform:noop,clearRect(){clears++},fillRect:noop,beginPath:noop,moveTo:noop,fill:noop,
+ arc(...args){arc=args},createRadialGradient(){gradients++;return {addColorStop:noop}}};
+const state={W:1920,H:1080,NIGHT:false,cam:{z:1,x:0,y:0},P:{x:0,y:0,a:0,light:true},A:[],PT:[],
+ dark:()=>.7,document:{createElement:()=>({width:300,height:150,getContext:()=>o})},
+ g:{fillRect:noop,drawImage(m,x,y,w,h){blits++;area=w*h}}};
+const draw=vm.runInNewContext(src+';nightLights',state);
+draw();
+assert.ok(area<state.W*state.H/4);
+assert.deepEqual(arc.slice(2),[430,-.42,.42]);
+state.A.push({x:5000,y:5000,fl:1});
+draw();
+assert.equal(gradients,3);
+assert.equal(clears,1);
+assert.equal(blits,2);
+state.P.a=Math.PI;
+draw();
+assert.equal(arc[3],Math.PI-.42);
+state.P.light=false;
+arc=null;
+draw();
+assert.equal(arc,null);
+state.P.light=true;
+state.cam.z=1.6;
+draw();
+assert.equal(arc[2],688);
+state.PT.push({x:40,y:30,c:'#ffa030'});
+draw();
+state.PT.length=0;
+draw();
+assert.equal(clears,6);
+state.P.veh={k:'fpv',nv:true};
+arc=null;
+draw();
+assert.equal(arc,null);
+state.W=800;
+state.H=600;
+state.P.veh=null;
+draw();
+assert.deepEqual(arc.slice(0,2),[400,300]);
+state.dark=()=>0;
+draw();
+assert.equal(clears,8);
+console.log('Night lights: crop, cache, rotation, toggle, zoom, flash, FPV, resize and daylight passed');

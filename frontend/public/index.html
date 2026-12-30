@@ -765,6 +765,72 @@ function drawV0(v){if(v.k=='tank')return drawTank(v);if(v.k=='truck'||v.k=='apc'
  if(am){g.fillStyle='#c22';g.fillRect(-20,-3,18,6);g.fillRect(-14,-9,6,18)}else{g.fillStyle='#3a4428';g.fillRect(-30,-14,28,28);if(v.k=='uaz'){g.fillStyle='#8a9a5a';g.fillRect(-30,-12,24,24);g.fillStyle='#d8d8c0';g.fillRect(-34,-2,68,3)}}
  if(dark()>.3&&v.hp>0){g.fillStyle='rgba(255,240,170,.35)';g.beginPath();g.moveTo(34,-12);g.lineTo(150,-50);g.lineTo(150,50);g.lineTo(34,12);g.fill()}
  if(v.hp<100&&v.hp>0){g.fillStyle='rgba(0,0,0,.35)';g.fillRect(-34,-17,30,34)}g.restore()}
+// Keep the night mask at native resolution and draw only the lit part of the screen.
+const nightLights=(()=>{
+ let mask,o,left,top,right,bottom,count;
+ const spots=[],last={};
+ function bounds(x,y,r){
+  if(x+r<=0||y+r<=0||x-r>=W||y-r>=H)return false;
+  left=Math.min(left,x-r);top=Math.min(top,y-r);
+  right=Math.max(right,x+r);bottom=Math.max(bottom,y+r);
+  return true;
+ }
+ function glow(x,y,r,a){
+  if(!bounds(x,y,r))return;
+  spots[count++]=x;spots[count++]=y;spots[count++]=r;spots[count++]=a;
+ }
+ return function(){
+  const nv=P.veh?.k==='fpv'?P.veh.nv:P.hasNV&&P.nvOn&&!P.veh;
+  const dk=dark()*(nv?.1:1);
+  if(dk<=.05)return;
+  const z=cam.z,s=NIGHT?.75*z:z,ox=W/2-cam.x*z,oy=H/2-cam.y*z;
+  const x=P.x*z+ox,y=P.y*z+oy,dx=Math.cos(P.a),dy=Math.sin(P.a);
+  const color=NIGHT?'rgba(20,2,8,'+dk+')':'rgba(4,8,26,'+dk+')';
+  left=W;top=H;right=bottom=count=0;
+  glow(x,y,90*s,.55);
+  glow(x+dx*120*z,y+dy*120*z,170*s,.5);
+  const steadyCount=count;
+  for(const p of PT)if(p.c==='#ffa030')glow(p.x*z+ox,p.y*z+oy,50*s,.4);
+  for(const e of A)if(e.fl>0)glow(e.x*z+ox,e.y*z+oy,70*s,.5);
+  if(P.fl>0)glow(x,y,120*s,.7);
+  // A circle centred halfway along the beam encloses both rim points and the origin.
+  const beam=P.light&&!P.veh&&bounds(x+dx*236*z,y+dy*236*z,237*z);
+  g.fillStyle=color;
+  if(!count&&!beam){g.fillRect(0,0,W,H);return}
+  left=Math.max(0,Math.floor(left));top=Math.max(0,Math.floor(top));
+  right=Math.min(W,Math.ceil(right));bottom=Math.min(H,Math.ceil(bottom));
+  const w=right-left,h=bottom-top;
+  g.fillRect(0,0,W,top);g.fillRect(0,bottom,W,H-bottom);
+  g.fillRect(0,top,left,h);g.fillRect(right,top,W-right,h);
+  // A stationary beam can be reused until a visible flash or lighting change.
+  const steady=count===steadyCount;
+  if(steady&&last.valid&&last.x===x-left&&last.y===y-top&&last.angle===P.a&&
+     last.z===z&&last.beam===beam&&last.color===color&&last.w===w&&last.h===h){
+   g.drawImage(mask,0,0,w,h,left,top,w,h);return;
+  }
+  last.valid=steady;
+  if(steady)Object.assign(last,{x:x-left,y:y-top,angle:P.a,z,beam,color,w,h});
+  if(!mask){mask=document.createElement('canvas');o=mask.getContext('2d')}
+  if(mask.width<w)mask.width=Math.ceil(w/128)*128;
+  if(mask.height<h)mask.height=Math.ceil(h/128)*128;
+  o.setTransform(1,0,0,1,-left,-top);
+  o.clearRect(left,top,w,h);
+  o.globalCompositeOperation='source-over';o.fillStyle=color;o.fillRect(left,top,w,h);
+  o.globalCompositeOperation='destination-out';
+  for(let i=0;i<count;i+=4){
+   const X=spots[i],Y=spots[i+1],r=spots[i+2];
+   const gr=o.createRadialGradient(X,Y,0,X,Y,r);
+   gr.addColorStop(0,'rgba(0,0,0,'+spots[i+3]+')');gr.addColorStop(1,'transparent');
+   o.fillStyle=gr;o.fillRect(X-r,Y-r,2*r,2*r);
+  }
+  if(beam){
+   const r=430*z,gr=o.createRadialGradient(x,y,0,x,y,r);
+   gr.addColorStop(0,'rgba(0,0,0,.98)');gr.addColorStop(.7,'rgba(0,0,0,.8)');gr.addColorStop(1,'transparent');
+   o.fillStyle=gr;o.beginPath();o.moveTo(x,y);o.arc(x,y,r,P.a-.42,P.a+.42);o.fill();
+  }
+  g.drawImage(mask,0,0,w,h,left,top,w,h);
+ };
+})();
 function render(dt){const gf=GF[S.gfx];g.setTransform(1,0,0,1,0,0);g.fillStyle='#000';g.fillRect(0,0,W,H);const z=cam.z,sx=(R()-.5)*shake,sy=(R()-.5)*shake;
  g.setTransform(z,0,0,z,W/2-cam.x*z+sx,H/2-cam.y*z+sy);const hw=W/2/z+60,hh=H/2/z+60,x0=cam.x-hw,x1=cam.x+hw,y0=cam.y-hh,y1=cam.y+hh,dd=900*S.draw/z*1.3;
  for(let cx=Math.max(0,Math.floor(x0/CS));cx<=Math.min(WT/CH-1,Math.floor(x1/CS));cx++)for(let cy=Math.max(0,Math.floor(y0/CS));cy<=Math.min(WT/CH-1,Math.floor(y1/CS));cy++){const c=chunk(cx,cy);if(c.dirty||!c.cv)drawChunk(c);g.drawImage(c.cv,cx*CS,cy*CS)}
@@ -789,9 +855,7 @@ function render(dt){const gf=GF[S.gfx];g.setTransform(1,0,0,1,0,0);g.fillStyle='
  for(const e of A)if(e.sayT>0&&vis(e)){g.font='11px Consolas';const w=g.measureText(e.say).width;g.fillStyle='rgba(0,0,0,.65)';g.fillRect(e.x-w/2-4,e.y-34,w+8,15);g.fillStyle=e.t=='a'?'#9fe08a':'#f0e0a0';g.fillText(e.say,e.x-w/2,e.y-23)}
  drawAir();if(bm){const m=wm();g.strokeStyle='#ff0';g.strokeRect((m.x/T|0)*T,(m.y/T|0)*T,T,T);g.beginPath();g.arc(P.x,P.y,170,0,6.3);g.strokeStyle='rgba(255,255,0,.3)';g.stroke();ghostB(m)}
  g.setTransform(1,0,0,1,0,0);window.Dmg?.draw();
- const nvA=(P.veh&&P.veh.k=='fpv'&&P.veh.nv)||(P.hasNV&&P.nvOn&&!P.veh),dk=dark()*(nvA?.1:1);if(dk>.05){if(!render.oc){render.oc=document.createElement('canvas')}const oc=render.oc;if(oc.width!=W||oc.height!=H){oc.width=W;oc.height=H}const o=oc.getContext('2d');o.globalCompositeOperation='source-over';o.fillStyle=NIGHT?`rgba(20,2,8,${dk})`:`rgba(4,8,26,${dk})`;o.fillRect(0,0,W,H);o.globalCompositeOperation='destination-out';
-  const L=(x,y,r,a)=>{if(NIGHT)r*=.75;const X=(x-cam.x)*cam.z+W/2,Y=(y-cam.y)*cam.z+H/2,gr=o.createRadialGradient(X,Y,0,X,Y,r*cam.z);gr.addColorStop(0,`rgba(0,0,0,${a})`);gr.addColorStop(1,'rgba(0,0,0,0)');o.fillStyle=gr;o.fillRect(X-r*cam.z,Y-r*cam.z,2*r*cam.z,2*r*cam.z)};
-  L(P.x,P.y,90,.55);L(P.x+Math.cos(P.a)*120,P.y+Math.sin(P.a)*120,170,.5);for(const p of PT)if(p.c=='#ffa030')L(p.x,p.y,50,.4);for(const e of A)if(e.fl>0)L(e.x,e.y,70,.5);if(P.fl>0)L(P.x,P.y,120,.7);if(P.light&&!P.veh){const X=(P.x-cam.x)*cam.z+W/2,Y=(P.y-cam.y)*cam.z+H/2,R2=430*cam.z,gr=o.createRadialGradient(X,Y,0,X,Y,R2);gr.addColorStop(0,'rgba(0,0,0,.98)');gr.addColorStop(.7,'rgba(0,0,0,.8)');gr.addColorStop(1,'rgba(0,0,0,0)');o.fillStyle=gr;o.beginPath();o.moveTo(X,Y);o.arc(X,Y,R2,P.a-.42,P.a+.42);o.fill()}g.drawImage(oc,0,0)}
+ nightLights();
  if(NIGHT)horrorFx(dt);if(P.hasNV&&P.nvOn&&!P.veh){if(dark()>.05)nvFx();else{g.fillStyle='#8f8';g.font='12px Consolas';g.fillText('ПНВ включён (днём не нужен)',W-210,24)}}if(wx=='rain'||wx=='snow'){g.strokeStyle='rgba(180,200,230,.5)';g.fillStyle='rgba(255,255,255,.8)';const n=S.part?(S.gfx=='low'?60:S.gfx=='med'?150:300):0,t=performance.now()/1000;for(let i=0;i<n;i++){const x=(hash(i,1,1)*W+t*(wx=='rain'?60:15)*(1+hash(i,2,2)))%W,y=(hash(i,3,3)*H+t*(wx=='rain'?900:90)*(.6+hash(i,4,4)))%H;if(wx=='rain'){g.beginPath();g.moveTo(x,y);g.lineTo(x-3,y+14);g.stroke()}else g.fillRect(x,y,2,2)}g.fillStyle='rgba(20,30,50,.15)';g.fillRect(0,0,W,H)}
  if(wx=='fog'){const fg=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.28,W/2,H/2,Math.max(W,H)*.65);fg.addColorStop(0,'rgba(150,158,150,0)');fg.addColorStop(1,'rgba(150,158,150,.3)');g.fillStyle=fg;g.fillRect(0,0,W,H)}if(wx=='dust'){g.fillStyle='rgba(170,140,80,.25)';g.fillRect(0,0,W,H)}
  hud()}
