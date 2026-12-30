@@ -92,9 +92,9 @@ function layout(){
  };
  add(11,21,true);
  const random=rng(SEC^0x517ae);
- for(let a=0;a<12;a++)for(let b=0;b<12;b++){
-  const start=Math.floor(random()*4);
-  for(let i=0;i<4;i++){const n=(i+start)%4;if(add(a*2+n%2,b*2+(n>>1)))break}
+ for(let a=0;a<8;a++)for(let b=0;b<8;b++){
+  const start=Math.floor(random()*9);
+  for(let i=0;i<9;i++){const n=(i+start)%9;if(add(a*3+n%3,b*3+Math.floor(n/3)))break}
  }
  return plan;
 }
@@ -115,8 +115,8 @@ function generate(c){
   block('fridge',33,-59,38,38,150);block('bed',80,18,36,86,100);
   block('table',-76,12,42,34,75);block('chair',-76,48,20,20,35);block('shelf',-40,63,28,22,60);
  }
- const people=shop?['woman','elder','man','woman','man','child']:['man','woman','child',...((c.cx+c.cy)%2?['child']:['elder'])];
- const spots=shop?[[-104,43],[106,-46],[0,26],[-45,-12],[55,-8],[-120,-14]]:[[-28,10],[31,35],[-79,-23],[21,-13]];
+ const people=shop?['woman','elder','man','woman']:['man','woman','child',...((c.cx+c.cy)%2?['child']:['elder'])];
+ const spots=shop?[[-104,43],[106,-46],[0,26],[-45,-12]]:[[-28,10],[31,35],[-79,-23],[21,-13]];
  people.forEach((k,i)=>{
   const uid=id+'_'+i;if(spawnDead.has(uid)||A.some(a=>a.id===uid))return;
   const [dx,dy]=spots[i];mkA('c',x+dx,y+dy,uid,{k,house:id,shopping:shop,route:i,req:''});

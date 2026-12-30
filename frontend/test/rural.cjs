@@ -8,8 +8,8 @@ const code=fs.readFileSync(path.join(__dirname,'../public/index.html'),'utf8').m
 vm.runInContext(code,ctx,{timeout:15000});const run=(x)=>vm.runInContext(x,ctx,{timeout:15000});
 for(const name of ['rural','damage','gas','world'])run(fs.readFileSync(path.join(__dirname,'../public/js/'+name+'.js'),'utf8'));
 run("newGame('scout');closeP();const sites=[...Rural.layout().values()], market=sites[0], home=sites[1], objects=s=>chunk(s.x>>9,s.y>>9).o, fixture=(s,k)=>objects(s).find(o=>o.kind===k);function go(s,dx,dy){P.x=s.x+dx;P.y=s.y+dy;P.inb=inbld(P);if(blocked(P.x,P.y,9))throw Error('blocked approach '+dx+','+dy);Rural.hint()}");
-assert.ok(run('sites.length')>90);
-assert.ok(run('sites.every(s=>objects(s).some(o=>o.id===s.id)&&A.filter(e=>e.house===s.id).length===(s.shop?6:4))'));
+assert.ok(run('sites.length')>30);
+assert.ok(run('sites.every(s=>objects(s).some(o=>o.id===s.id)&&A.filter(e=>e.house===s.id).length===4)'));
 assert.ok(run('sites.slice(1).every(s=>A.some(e=>e.house===s.id&&e.k==="child"))'));
 assert.ok(run('sites.every(s=>!blocked(s.x,s.y+s.bottom,9))'));
 assert.ok(run('A.filter(e=>e.house).every(e=>!blocked(e.x,e.y,9))'));
