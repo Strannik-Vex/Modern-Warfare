@@ -58,10 +58,10 @@ export class Arena{
  flagTick(){
   this.flags.forEach((f,i)=>{
    if(f.held>=0){const u=this.units[f.held];f.x=u.x;f.y=u.y;return}
-   if(f.back&&(this.tick>=f.back||this.units.some(u=>u.hp&&u.team===i&&distance(u,f)<30))){
+   if(f.back&&(this.tick>=f.back||this.units.some(u=>u.hp&&!u.offline&&u.team===i&&distance(u,f)<30))){
     Object.assign(f,bases[i],{back:0});this.say(teams[i]+' вернули свой флаг');return;
    }
-   const u=this.units.find(p=>p.hp&&p.team!==i&&distance(p,f)<30);
+   const u=this.units.find(p=>p.hp&&!p.offline&&p.team!==i&&distance(p,f)<30);
    if(u){f.held=u.id;f.back=0;u.safe=0;this.say(teams[u.team]+' забрали флаг!')}
   });
   for(const [i,f] of this.flags.entries()){
@@ -226,7 +226,12 @@ export class Arena{
 }
 
 export function createFlagHub(verify){
- const clients=new Map();
+ const clients=new Map(),waiting=new Map();
+ function release(p){
+  waiting.delete(p.user.id);
+  p.offline=false;game.leave(p);
+  if(!clients.size&&!waiting.size){clearInterval(timer);game=null;timer=null}
+ }
  let game,timer;
  function counts(){return [0,1].map(t=>game.units.filter(p=>p.team===t&&p.user).length)}
  function update(){
@@ -240,15 +245,18 @@ export function createFlagHub(verify){
   }
  }
  return function attach(socket){
-  let user,p,busy=false,closed=false,last=0,budget=90;
-  const timeout=setTimeout(()=>socket.close(4401,'join timeout'),60000);
+  let user,p,resumable=false,busy=false,closed=false,last=0,budget=90;
+  const timeout=setTimeout(()=>socket.close(4401,'auth timeout'),15000);
   timeout.unref?.();
   socket.on('error',()=>socket.close());
   socket.on('close',()=>{
    closed=true;clearTimeout(timeout);
    if(!clients.delete(socket))return;
-   game.leave(p);
-   if(!clients.size){clearInterval(timer);game=null;timer=null}
+   if(!resumable)return release(p);
+   // A disconnected player cannot move, shoot or keep possession of a flag.
+   game.drop(p);p.input=null;p.offline=true;
+   const expiry=setTimeout(()=>release(p),20000);
+   expiry.unref?.();waiting.set(user.id,{p,expiry});
   });
   socket.on('message',async raw=>{
    const now=Date.now();
@@ -261,22 +269,31 @@ export function createFlagHub(verify){
     busy=true;
     try{user=await verify(m.token)}catch{socket.close(4401);return}
     if(closed||socket.readyState!==1)return;
-    busy=false;
+    busy=false;clearTimeout(timeout);
     socket.send(JSON.stringify({t:'lobby',counts:game?counts():[0,0],recipes}));
     return;
    }
    if(!p){
     if(m.t!=='join'||![0,1].includes(m.team))return;
     game??=new Arena();
-    p=game.join(user,m.team);
+    const saved=waiting.get(user.id);
+    if(saved){
+     clearTimeout(saved.expiry);waiting.delete(user.id);
+     saved.p.offline=false;
+     if(saved.p.team===m.team)p=saved.p;
+     else game.leave(saved.p);
+    }
+    if(!p)p=game.join(user,m.team);
+    resumable=m.resume===true;
     if(!p){socket.send(JSON.stringify({t:'busy',counts:counts()}));return}
     clearTimeout(timeout);clients.set(socket,p);
     socket.send(JSON.stringify({t:'map',id:p.id,w:W,h:H,cell:CELL,bases,ore:game.ore,walls:[...game.walls]}));
     if(!timer){timer=setInterval(update,1000/RATE);timer.unref?.()}
     return;
    }
+   if(m.t==='leave'){resumable=false;socket.close(1000);return}
    if(m.t==='craft'){game.craft(p,m.id);return}
-   if(this.end||!p.hp||m.t!=='input'||![m.dx,m.dy,m.a,m.x,m.y].every(Number.isFinite)||![0,1,2,3].includes(m.weapon))return;
+   if(game.end||!p.hp||m.t!=='input'||![m.dx,m.dy,m.a,m.x,m.y].every(Number.isFinite)||![0,1,2,3].includes(m.weapon))return;
    const pending=p.input?.time===game.tick&&p.input.fire;
    p.input={time:game.tick,dx:Math.sign(m.dx),dy:Math.sign(m.dy),a:m.a,x:m.x,y:m.y,fire:m.fire===true||!!pending,weapon:m.weapon};
   });

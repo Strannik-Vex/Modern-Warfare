@@ -48,6 +48,39 @@ test('movement and shots stop at the base wall',()=>{
  p.weapon=3;p.charges=1;p.input=q;a.tick+=20;a.attack(p);assert.equal(q.hp,0);assert.equal(p.charges,0);
 });
 
+test('movement after join, interrupted connection and resumption on both teams',async()=>{
+ const {createFlagHub}=await import('../src/flags.js');
+ const {EventEmitter}=await import('node:events');
+ const hub=createFlagHub(async id=>({id,name:id}));
+ const connect=async team=>{
+  const s=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0});
+  s.send=raw=>{const m=JSON.parse(raw);s[m.t]=m};
+  s.close=()=>s.emit('close');
+  hub(s);
+  s.input=m=>s.listeners('message')[0](JSON.stringify(m));
+  await s.input({t:'auth',token:'team'+team});
+  await s.input({t:'join',team,resume:true});
+  return s;
+ };
+ const delay=()=>new Promise(done=>setTimeout(done,180));
+ for(const team of [0,1]){
+  const s=await connect(team),id=s.map.id;
+  await delay();const x=s.frame.units[id][0];
+  const dx=team?-1:1;
+  await s.input({t:'input',dx,dy:0,a:0,weapon:1,fire:true,x:100,y:100});
+  await delay();
+  assert.ok((s.frame.units[id][0]-x)*dx>0);
+  assert.ok(s.frame.me.ammo[0]<90);
+  s.close();
+  const other=await connect(team);
+  assert.equal(other.map.id,id);
+  await delay();
+  assert.ok(other.frame.tick>s.frame.tick);
+  assert.ok(other.frame.me.ammo[0]<90);
+  await other.input({t:'leave'});
+ }
+});
+
 test('authenticated sockets share a single match and bots take empty seats',async()=>{
  const {createFlagHub}=await import('../src/flags.js');
  const {EventEmitter}=await import('node:events');

@@ -38,7 +38,10 @@ function modal(content){
  panel.innerHTML='<section>'+content+'</section>';root.append(panel);return panel.firstChild;
 }
 function closePanel(){panel?.remove();panel=null;inventory=null}
+let reconnect,attempt=0,selected=null;
+function join(i){selected=i;send({t:'join',team:i,resume:true})}
 function exit(){
+ clearTimeout(reconnect);send({t:'leave'});selected=null;
  active=false;release();closePanel();root.remove();document.body.classList.remove('flagMode');
  ws.onclose=ws.onmessage=null;ws.close();map=frame=terrain=bar=null;poses=[];effects=[];MWHome();
 }
@@ -48,32 +51,42 @@ function lobby(counts,message=''){
  '<div class="teams"></div><p>WASD — идти · ЛКМ — стрелять или добывать · 1–4 — снаряжение · C — крафт · Esc — выход.</p>'+
  '<p>На телефоне двигайтесь слева, целитесь и стреляйте справа. Выберите сторону. Свободные места займут боты.</p><p>'+message+'</p>');
  names.forEach((name,i)=>{
-  const b=btn('⚑ '+name+'<span>'+counts[i]+' игроков · '+(20-counts[i])+' ботов</span>',()=>{initA();send({t:'join',team:i})},box.querySelector('.teams'));
+  const b=btn('⚑ '+name+'<span>'+counts[i]+' игроков · '+(20-counts[i])+' ботов</span>',()=>{initA();join(i)},box.querySelector('.teams'));
   b.style.color=colors[i];b.disabled=counts[i]>=20;
  });
  btn('← В меню',exit,box);
 }
 function open(){
- active=true;slot=1;lastTick=0;pointer={x:W/2+140,y:H/2};
+ active=true;attempt=0;selected=null;slot=1;lastTick=0;pointer={x:W/2+140,y:H/2};
  document.body.classList.add('flagMode');root=document.createElement('div');root.id='flagUI';document.body.append(root);
  btn('← Назад',exit,modal('<h2>Подключение к матчу…</h2>'));
+ connect();
+}
+function connect(){
+ if(!active)return;
+ let stableFrames=0;
  const socket=ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?mode=flags');
  socket.onopen=()=>socket.send(JSON.stringify({t:'auth',token:MWF.tok()}));
  socket.onclose=e=>{
-  frame=null;bar?.remove();
-  const box=modal('<h2>'+(e.code===4401?'Войдите в аккаунт заново':'Связь с матчем потеряна')+'</h2>');
+  if(!active||ws!==socket)return;
+  frame=map=terrain=null;bar?.remove();bar=null;poses=[];effects=[];closePanel();
+  const retry=e.code!==4401&&attempt<5;
+  const title=e.code===4401?'Войдите в аккаунт заново':retry?'Восстанавливаем связь…':'Сервер матча недоступен';
+  const box=modal('<h2>'+title+'</h2><p>Код '+e.code+(retry?' · Попытка '+(attempt+1)+' из 5':'')+'</p>');
+  if(retry)reconnect=setTimeout(connect,[400,900,1800,3200,4800][attempt++]);
+  else if(e.code!==4401)btn('Повторить',()=>{attempt=0;btn('← В меню',exit,modal('<h2>Подключение…</h2>'));connect()},box);
   btn('← В меню',exit,box);
  };
  socket.onmessage=e=>{
   const m=JSON.parse(e.data);
-  if(m.t==='lobby'){recipes=m.recipes;lobby(m.counts)}
-  if(m.t==='busy')lobby(m.counts,'Команда заполнена или ваш аккаунт уже в матче.');
+  if(m.t==='lobby'){recipes=m.recipes;if(selected!==null)join(selected);else lobby(m.counts)}
+  if(m.t==='busy'){selected=null;lobby(m.counts,'Команда заполнена или ваш аккаунт уже в матче.')}
   if(m.t==='map'){
    map=m;team=m.id<20?0:1;terrain=paintMap();closePanel();tools();
   }
   if(m.t==='frame'){
    if(m.tick<lastTick){poses=[];effects=[];slot=1;closePanel()}
-   frame=m;lastTick=m.tick;
+   frame=m;lastTick=m.tick;if(attempt&&++stableFrames>=20)attempt=0;
    if(!me()[3]||m.end)held=false;
    for(const [kind,id,x,y] of m.effects){
     const [sx,sy]=m.units[id];effects.push({kind,x,y,sx,sy,time:performance.now()});
