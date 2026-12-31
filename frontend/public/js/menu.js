@@ -40,6 +40,8 @@ function art(t) {
   for (let i = 0; i < 40; i++) { const x = (i * 173 + t * (12 + i % 7 * 5)) % (W + 300) - 150, y = H - 10 - (i * 29) % 110 + Math.sin(t * .6 + i) * 18, r = 60 + i % 5 * 26, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(205,208,212,.17)'); q.addColorStop(1, 'rgba(205,208,212,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2) }
   raf = requestAnimationFrame(art);
 }
+// режим «Казаки-разбойники» подгружается при первом входе: он надстраивается над основной игрой
+function krLoad(cb) { if (window.KR) return cb(); const s = document.createElement('script'); s.src = '/js/kr.js'; s.onload = cb; document.head.appendChild(s) }
 function classic() { page('classic'); root.style.pointerEvents = 'none'; root.style.overflow = 'hidden'; root.style.zIndex = 20; const t = document.createElement('div'); t.style.cssText = 'position:fixed;left:0;right:0;top:3vh;text-align:center;font:bold 34px Consolas,monospace;letter-spacing:6px;color:var(--acc);text-shadow:0 2px 12px #000'; t.textContent = 'ЗАХВАТ ТОЧЕК'; root.appendChild(t) }
 function home() {
   const box = page('home'); box.innerHTML = '<h1 style="text-align:center">MODERN WARFARE: FRONTLINE</h1>';
@@ -47,7 +49,7 @@ function home() {
   const card = (title, svg, f) => { const b = btn(`<svg viewBox="0 0 100 100" width="140" fill="none" stroke="#d1b84a" stroke-width="6">${svg}</svg><div style="font-size:22px">${title}</div>`, f); b.style.width = '270px'; b.style.padding = '30px'; b.style.textAlign = 'center'; row.appendChild(b) };
   card('СЮЖЕТ', '<path d="M20 55Q20 15 50 15T80 55V68H20Z"/><path d="M26 48H74V66H26Z" fill="#d8cf6a55"/><path d="M34 68V85H66V68"/>', story);
   card('ЗАХВАТ ТОЧЕК', '<path d="M28 90V10M28 14H80L66 30L80 46H28"/><ellipse cx="50" cy="90" rx="36" ry="7"/>', classic);
-  card('КАЗАКИ-РАЗБОЙНИКИ', '<path d="M18 88L76 12M82 88L24 12M72 17L91 33L72 34L68 49L54 39M28 17L9 33L28 34L32 49L46 39"/><circle cx="50" cy="72" r="10"/>',()=>{hide();FlagMode.open()});
+  card('КАЗАКИ-РАЗБОЙНИКИ', '<path d="M18 88L76 12M82 88L24 12M72 17L91 33L72 34L68 49L54 39M28 17L9 33L28 34L32 49L46 39"/><circle cx="50" cy="72" r="10"/>',()=>{hide();krLoad(()=>KR.open())});
   box.appendChild(row);
   const sm = document.createElement('div'); sm.style.cssText = 'display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:6vh';
   for (const [t, f] of [['⚙ Настройки', () => MWSet.open('Управление', home)], ['💡 Поддержка и предложения', () => Support.open()]]) { const b = btn(t, f); b.style.width = 'auto'; sm.append(b) }
