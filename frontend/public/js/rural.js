@@ -99,7 +99,7 @@ function layout(){
  return plan;
 }
 function generate(c){
- const site=layout().get(c.cx+','+c.cy);if(!site)return;
+ const site=layout().get(c.cx+','+c.cy);if(!site||(site.shop&&window.KR?.on))return;
  const {x,y,w,h,shop,id}=site;
  c.o=c.o.filter(o=>Math.abs(o.x-x)>w/2+(o.w||0)/2+35||Math.abs(o.y-y)>h/2+(o.h||0)/2+54);
  const mhp=shop?700:320;

@@ -39,16 +39,22 @@ function begin(team, spec) {
   M = { p: team, spec, score: [0, 0], t: TIME, base, fl: base.map((b, i) => ({ i, hx: b.x, hy: b.y, x: b.x, y: b.y, car: null, back: 0 })), spT: [0, 0], planT: 0, over: 0, kills0: P.kills | 0, log: [] };
   for (const c of chunks.values()) c.o = c.o.filter(o => !(M.base.some(b => Math.hypot(o.x - b.x, o.y - b.y) < 44 && (o.t === 't' || o.t === 'r' || o.t === 'l'))));
   const my = M.base[team], sp = freeNear(my.x, my.y + 90); P.x = sp.x; P.y = sp.y;
-  if (team === 1) SHOPS.push({ x: my.x - 73, y: my.y + 60 });
+  SHOPS.length = 0; V.length = 0; A = A.filter(e => e.t !== 'c' || !e.job);
+  CEM = [0, 1].map(i => ({ x: base[i].x, y: base[i].y + (i ? -1 : 1) * 260, n: 0, t: i === team ? 'a' : 'e' }));
+  base.forEach((b, i) => {
+    const d = i ? -1 : 1; SHOPS.push({ x: b.x - 73 * d, y: b.y + 60 * d });
+    for (const [kind, dx, dy] of [['jeep', 170, 60], ['truck', 250, 60], ['fpv', 60, 130], ['fpv', 90, 130]]) { const q = freeNear(b.x + dx * d, b.y + dy * d); V.push(mkV(kind, q.x, q.y)) }
+    for (const job of ['cmed', 'hearse']) mkJob(job, b.x + 110 * d, b.y + 130 * d, false);
+  });
   if (typeof wv !== 'undefined') wv.t = 1e9;
   for (const q of QL) q.done = 1;                      // квесты основной игры (эвакуация и т.п.) в матче не нужны
-  for (let tm = 0; tm < 2; tm++) for (let i = 0; i < BOTS; i++) spawnBot(tm);
+  for (let tm = 0; tm < 2; tm++) for (let i = 0; i < BOTS - (tm === M.p ? 1 : 0); i++) spawnBot(tm);
   closeP(); st = 'play'; note('Казаки-разбойники: ' + TEAM[team].n + '. Украдите флаг соперника и принесите на свою базу');
 }
 function stop() { if (!KR.on && !M) return; KR.on = false; M = null; KR.starting = 0 }
 function spawnBot(tm) {
-  const own = tm === M.p, b = M.base[tm], p = freeNear(b.x + rr(-120, 120), b.y + rr(40, 130));
-  const a = mkA(own ? 'a' : 'e', p.x, p.y, undefined, { kr: tm, hp: 100, ammo: 9999, mode: 'hold', hx: b.x, hy: b.y, krGo: { x: b.x, y: b.y } });
+  const own = tm === M.p, idx = A.filter(e => e.kr === tm && e.st !== 'd' && !e.gone).length, k = ['assault', 'mg', 'medic', 'scout', 'assault', 'assault', 'medic', 'assault'][idx % 8], b = M.base[tm], p = freeNear(b.x + rr(-120, 120), b.y + rr(40, 130));
+  const a = mkA(own ? 'a' : 'e', p.x, p.y, undefined, { k, w: SPEC[k].w[0], mag: WPN[SPEC[k].w[0]].mag, kr: tm, hp: 100, mhp: 100, ammo: 9999, mode: 'hold', hx: b.x, hy: b.y, krGo: { x: b.x, y: b.y } });
   a.wx = a.x; a.wy = a.y; return a;
 }
 function say2(msg) { note(msg); M.log.push(msg) }
@@ -95,7 +101,7 @@ function plan() {
   }
 }
 function fill(dt) {
-  for (let tm = 0; tm < 2; tm++) { const n = A.filter(e => e.kr === tm && e.st !== 'd' && !e.gone).length; if (n < BOTS) { if ((M.spT[tm] -= dt) <= 0) { M.spT[tm] = 3; spawnBot(tm) } } else M.spT[tm] = 3 }
+  for (let tm = 0; tm < 2; tm++) { const n = A.filter(e => e.kr === tm && e.st !== 'd' && !e.gone).length; if (n < BOTS - (tm === M.p ? 1 : 0)) { if ((M.spT[tm] -= dt) <= 0) { M.spT[tm] = 3; spawnBot(tm) } } else M.spT[tm] = 3 }
 }
 function finish(w) {
   if (M.over) return; M.over = 1; M.win = w; st = 'menu'; pan = 'kr';
@@ -107,8 +113,11 @@ function step(dt) {
   if ((M.t -= dt) <= 0) return finish(M.score[0] === M.score[1] ? -1 : M.score[0] > M.score[1] ? 0 : 1);
   fill(dt); if ((M.planT -= dt) <= 0) { M.planT = 1.5; plan() } flags(dt);
 }
+const jobs0 = ensureJobs; window.ensureJobs = function (dt) { if (!KR.on) return jobs0(dt) };
+const cem0 = nearCem; window.nearCem = function (e, side) { if (!KR.on) return cem0(e, side); const t = e.cor ? (e.cor.t === 'e' ? 'e' : 'a') : side; return CEM.find(q => q.t === t) || cem0(e, side) };
+if (window.Bounty?.tick) { const bt0 = Bounty.tick; Bounty.tick = function (dt) { if (!KR.on) return bt0.apply(this, arguments) } }
 const upd = window.update;
-window.update = function (dt) { upd(dt); if (KR.on && M && st === 'play') step(dt) };
+window.update = function (dt) { if (KR.on) { spT = evSp = ofT = 1e9 } upd(dt); if (KR.on && M && st === 'play') step(dt) };
 
 // --- отрисовка: поверх мира в экранных координатах (в точке, где вызывается Dmg.draw), потом HUD ---
 const X = x => (x - cam.x) * cam.z + W / 2, Y = y => (y - cam.y) * cam.z + H / 2;
